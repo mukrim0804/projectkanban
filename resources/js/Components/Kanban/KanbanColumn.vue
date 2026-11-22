@@ -1,5 +1,5 @@
-﻿<script setup>
-import { computed } from 'vue';
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import draggable from 'vuedraggable';
 import { Plus } from 'lucide-vue-next';
 import { useKanbanStore } from '@/stores/useKanbanStore';
@@ -13,6 +13,12 @@ const props = defineProps({
 });
 
 const store = useKanbanStore();
+const isDesktop = ref(typeof window !== 'undefined' ? window.innerWidth >= 1024 : true);
+const syncViewport = () => {
+    isDesktop.value = window.innerWidth >= 1024;
+};
+onMounted(() => window.addEventListener('resize', syncViewport));
+onBeforeUnmount(() => window.removeEventListener('resize', syncViewport));
 
 const column = computed(() => store.columns.find((c) => c.id === props.columnId));
 
@@ -62,7 +68,8 @@ const onDragChange = (evt) => {
     <div
         v-if="column"
         :data-column-slug="column.slug"
-        class="flex h-full min-h-[420px] w-[86vw] shrink-0 snap-center flex-col rounded-xl border border-workbench-track-border bg-workbench-track sm:w-[340px] lg:w-auto lg:min-w-0 lg:shrink"
+        class="flex h-full min-h-[420px] w-[86vw] shrink-0 flex-col rounded-xl border border-workbench-track-border bg-workbench-track sm:w-[340px] lg:w-auto lg:min-w-0 lg:shrink"
+        :class="store.isDragging ? '' : 'snap-center'"
     >
         <!-- Column Header -->
         <div class="flex items-center justify-between gap-2 border-b border-workbench-track-border px-3.5 py-2.5">
@@ -103,7 +110,9 @@ const onDragChange = (evt) => {
                     item-key="id"
                     :animation="180"
                     :force-fallback="true"
+                    :fallback-on-body="true"
                     :fallback-tolerance="3"
+                    :scroll="isDesktop"
                     :empty-insert-threshold="80"
                     :swap-threshold="0.65"
                     :delay="140"
