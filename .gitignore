@@ -23,6 +23,9 @@
 /vendor
 /database/*.sqlite
 /deploy_cpanel
+/.npmrc
+/AGENTS.md
+/CLAUDE.md
 _ide_helper.php
 Homestead.json
 Homestead.yaml
