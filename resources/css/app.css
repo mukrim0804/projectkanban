@@ -1,0 +1,124 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
+@source '../js/**/*.vue';
+@source '../js/**/*.js';
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    --color-workbench-canvas: #F7F8FA;
+    --color-workbench-track: #ECEEF2;
+    --color-workbench-track-border: #DFE3EA;
+    --color-workbench-card: #FFFFFF;
+    --color-workbench-card-border: #D5DCE4;
+    --color-workbench-ink: #1D4ED8;
+    --color-workbench-ink-dark: #1E40AF;
+}
+
+@layer base {
+    html,
+    body {
+        background-color: #F7F8FA;
+        color: #0F172A;
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+}
+
+/* Signature UI: Tactile Index Card Drag & Drop States */
+.kanban-ghost {
+    opacity: 1 !important;
+    background-color: #EFF6FF !important;
+    border: 2px dashed #1D4ED8 !important;
+    box-shadow: inset 0 0 0 1px rgba(29, 78, 216, 0.08) !important;
+    border-radius: 0.5rem;
+}
+
+.kanban-ghost > * {
+    opacity: 0.14;
+}
+
+.kanban-chosen {
+    border-color: #1D4ED8 !important;
+    box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.18) !important;
+}
+
+.kanban-drag {
+    opacity: 0.98 !important;
+    transform: rotate(1.5deg) !important;
+    border: 2px solid #1D4ED8 !important;
+    box-shadow: 0 14px 28px -8px rgba(29, 78, 216, 0.25), 0 4px 10px -2px rgba(15, 23, 42, 0.12) !important;
+    cursor: grabbing !important;
+}
+
+/* Optimistic Rollback Flash Animation */
+@keyframes rollbackBounce {
+    0% {
+        transform: translateX(0);
+        border-color: #DC2626;
+        box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.2);
+    }
+    20% {
+        transform: translateX(-5px);
+    }
+    40% {
+        transform: translateX(5px);
+    }
+    60% {
+        transform: translateX(-3px);
+    }
+    80% {
+        transform: translateX(2px);
+    }
+    100% {
+        transform: translateX(0);
+        border-color: #DC2626;
+        box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.12);
+    }
+}
+
+.kanban-rollback-flash {
+    animation: rollbackBounce 0.48s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    border-color: #DC2626 !important;
+    background-color: #FEF2F2 !important;
+}
+
+/* Subtle synced highlight */
+@keyframes syncedPulse {
+    0% {
+        border-color: #1D4ED8;
+        box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.18);
+    }
+    100% {
+        border-color: #D5DCE4;
+        box-shadow: none;
+    }
+}
+
+.kanban-synced-flash {
+    animation: syncedPulse 0.9s ease-out both;
+}
+
+/* Thin crisp scrollbars for engineering workbench */
+.workbench-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+.workbench-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.workbench-scroll::-webkit-scrollbar-thumb {
+    background: #CBD5E1;
+    border-radius: 9999px;
+}
+
+.workbench-scroll::-webkit-scrollbar-thumb:hover {
+    background: #94A3B8;
+}
