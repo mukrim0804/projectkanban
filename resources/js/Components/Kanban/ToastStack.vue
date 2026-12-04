@@ -1,8 +1,10 @@
 ﻿<script setup>
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-vue-next';
 import { useKanbanStore } from '@/stores/useKanbanStore';
+import { useI18n } from '@/i18n';
 
 const store = useKanbanStore();
+const { t } = useI18n();
 
 const styleMap = {
     success: {
@@ -68,7 +70,7 @@ const getStyle = (type) => styleMap[type] || styleMap.info;
                         type="button"
                         @click="store.dismissToast(toast.id)"
                         class="shrink-0 cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                        aria-label="Tutup notifikasi"
+                        :aria-label="t('toast.dismissAria')"
                     >
                         <X class="h-3.5 w-3.5" />
                     </button>
