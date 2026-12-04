@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { AlertCircle, ArrowDown, ArrowUp, GripVertical, Minus } from 'lucide-vue-next';
 import { useKanbanStore } from '@/stores/useKanbanStore';
+import { useI18n } from '@/i18n';
 
 const props = defineProps({
     issue: {
@@ -15,6 +16,7 @@ const props = defineProps({
 });
 
 const store = useKanbanStore();
+const { t, typeLabel: formatTypeLabel, priorityLabel } = useI18n();
 
 const typeBadgeClass = computed(() => {
     switch (props.issue.type) {
@@ -29,21 +31,18 @@ const typeBadgeClass = computed(() => {
     }
 });
 
-const typeLabel = computed(() => {
-    const map = { feature: 'Feature', bug: 'Bug', refactor: 'Refactor' };
-    return map[props.issue.type] || props.issue.type;
-});
+const typeLabel = computed(() => formatTypeLabel(props.issue.type));
 
 const priorityMeta = computed(() => {
     switch (props.issue.priority) {
         case 'urgent':
-            return { label: 'Urgent', cls: 'text-red-700 bg-red-50 border-red-200', icon: AlertCircle };
+            return { label: priorityLabel('urgent'), cls: 'text-red-700 bg-red-50 border-red-200', icon: AlertCircle };
         case 'high':
-            return { label: 'High', cls: 'text-orange-700 bg-orange-50 border-orange-200', icon: ArrowUp };
+            return { label: priorityLabel('high'), cls: 'text-orange-700 bg-orange-50 border-orange-200', icon: ArrowUp };
         case 'medium':
-            return { label: 'Medium', cls: 'text-workbench-ink bg-blue-50 border-blue-200', icon: Minus };
+            return { label: priorityLabel('medium'), cls: 'text-workbench-ink bg-blue-50 border-blue-200', icon: Minus };
         default:
-            return { label: 'Low', cls: 'text-slate-600 bg-slate-100 border-slate-200', icon: ArrowDown };
+            return { label: priorityLabel('low'), cls: 'text-slate-600 bg-slate-100 border-slate-200', icon: ArrowDown };
     }
 });
 
@@ -69,7 +68,7 @@ const isSyncedFlash = computed(() => store.syncedFlashIssueId === props.issue.id
                 <span
                     v-if="!dragDisabled"
                     class="kanban-drag-handle -ml-1 inline-flex shrink-0 cursor-grab items-center rounded p-0.5 text-slate-300 transition-colors hover:bg-slate-100 hover:text-slate-500 active:cursor-grabbing"
-                    title="Tarik untuk memindahkan kartu"
+                    :title="t('card.dragHandleTitle')"
                     @click.stop
                 >
                     <GripVertical class="h-3.5 w-3.5" />
@@ -88,9 +87,9 @@ const isSyncedFlash = computed(() => store.syncedFlashIssueId === props.issue.id
             <!-- Fractional Position Coordinate Readout -->
             <span
                 class="shrink-0 rounded bg-workbench-canvas px-1.5 py-0.5 font-mono text-[10px] text-slate-400 ring-1 ring-workbench-track"
-                :title="`Fractional position: ${issue.position}`"
+                :title="t('card.fractionalPosition', { position: issue.position })"
             >
-                {{ isSyncing ? 'sync...' : `pos:${issue.position_display}` }}
+                {{ isSyncing ? t('card.syncing') : `pos:${issue.position_display}` }}
             </span>
         </div>
 
@@ -125,7 +124,7 @@ const isSyncedFlash = computed(() => store.syncedFlashIssueId === props.issue.id
                 <span
                     v-else
                     class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 font-mono text-[10px] font-medium text-slate-400"
-                    title="Unassigned"
+                    :title="t('common.unassigned')"
                 >
                     --
                 </span>
