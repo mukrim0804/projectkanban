@@ -1,10 +1,12 @@
 ﻿<script setup>
 import { usePage } from '@inertiajs/vue3';
-import { AlertTriangle, ArrowUpRight, Layers, Plus, RotateCcw } from 'lucide-vue-next';
+import { AlertTriangle, ArrowUpRight, Globe, Layers, Plus, RotateCcw } from 'lucide-vue-next';
 import { useKanbanStore } from '@/stores/useKanbanStore';
+import { useI18n } from '@/i18n';
 
 const store = useKanbanStore();
 const page = usePage();
+const { locale, t, toggleLocale } = useI18n();
 const portfolioUrl = page.props.portfolioUrl || 'https://mukrim.my.id';
 </script>
 
@@ -19,11 +21,11 @@ const portfolioUrl = page.props.portfolioUrl || 'https://mukrim.my.id';
                 <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
                         <h1 class="truncate text-sm font-bold tracking-tight text-slate-900 sm:text-base">
-                            Engineering Kanban Workbench
+                            {{ t('app.title') }}
                         </h1>
                         <span
                             class="inline-flex items-center gap-1 rounded border border-workbench-card-border bg-workbench-canvas px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-600"
-                            title="Zero-Auth Isolated Sandbox Token"
+                            :title="t('toolbar.sandboxTitle')"
                         >
                             <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
                             {{ store.sandbox.token || 'SANDBOX' }}
@@ -34,6 +36,21 @@ const portfolioUrl = page.props.portfolioUrl || 'https://mukrim.my.id';
 
             <!-- Right: Controls -->
             <div class="flex flex-wrap items-center gap-2">
+                <!-- 1-Click ID / EN Language Toggle (visible on desktop & mobile) -->
+                <button
+                    type="button"
+                    @click="toggleLocale()"
+                    :title="t('toolbar.languageToggleTitle')"
+                    :aria-label="t('toolbar.languageToggleAria')"
+                    data-testid="lang-toggle"
+                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-workbench-card-border bg-white px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50"
+                >
+                    <Globe class="h-3.5 w-3.5 shrink-0 text-workbench-ink" />
+                    <span :class="locale === 'id' ? 'font-bold text-workbench-ink' : 'text-slate-400'">ID</span>
+                    <span class="text-slate-300">/</span>
+                    <span :class="locale === 'en' ? 'font-bold text-workbench-ink' : 'text-slate-400'">EN</span>
+                </button>
+
                 <!-- Simulate API Failure Switch -->
                 <button
                     type="button"
@@ -45,14 +62,14 @@ const portfolioUrl = page.props.portfolioUrl || 'https://mukrim.my.id';
                             ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100'
                             : 'border-workbench-card-border bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50'
                     "
-                    title="Aktifkan untuk menguji rollback Optimistic UI (server mengembalikan HTTP 500)"
+                    :title="t('toolbar.simulateFailureTooltip')"
                 >
                     <AlertTriangle
                         class="h-3.5 w-3.5 shrink-0"
                         :class="store.simulateFailure ? 'text-red-600' : 'text-slate-400'"
                     />
-                    <span class="hidden sm:inline">Simulate API Failure</span>
-                    <span class="sm:hidden">Sim. 500</span>
+                    <span class="hidden sm:inline">{{ t('toolbar.simulateFailure') }}</span>
+                    <span class="sm:hidden">{{ t('toolbar.simulateFailureShort') }}</span>
                     <span
                         class="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors"
                         :class="store.simulateFailure ? 'bg-red-600' : 'bg-slate-300'"
@@ -72,7 +89,7 @@ const portfolioUrl = page.props.portfolioUrl || 'https://mukrim.my.id';
                     class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-workbench-card-border bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                     <RotateCcw class="h-3.5 w-3.5" :class="{ 'animate-spin': store.isResetting }" />
-                    <span>{{ store.isResetting ? 'Resetting...' : 'Reset Demo' }}</span>
+                    <span>{{ store.isResetting ? t('toolbar.resetting') : t('toolbar.resetDemo') }}</span>
                 </button>
 
                 <!-- Create New Issue -->
@@ -82,7 +99,7 @@ const portfolioUrl = page.props.portfolioUrl || 'https://mukrim.my.id';
                     class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-workbench-ink px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-workbench-ink-dark"
                 >
                     <Plus class="h-3.5 w-3.5" />
-                    <span>New Issue</span>
+                    <span>{{ t('toolbar.newIssue') }}</span>
                 </button>
 
                 <!-- Portfolio Back Link -->
@@ -90,6 +107,7 @@ const portfolioUrl = page.props.portfolioUrl || 'https://mukrim.my.id';
                     :href="portfolioUrl"
                     target="_blank"
                     rel="noopener noreferrer"
+                    :title="t('toolbar.backToPortfolio')"
                     class="hidden items-center gap-1 rounded-lg border border-transparent px-2 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:border-workbench-card-border hover:bg-slate-50 hover:text-slate-800 xl:inline-flex"
                 >
                     <span>mukrim.my.id</span>
