@@ -23,9 +23,16 @@ class IssueController extends Controller
         $startedAt = microtime(true);
         $sandboxToken = $this->sandboxService->resolveSandboxToken($request);
         $this->sandboxService->ensureSandboxSeeded($sandboxToken);
+        $isEn = app()->getLocale() === 'en';
 
         if ($request->boolean('simulate_failure')) {
-            return $this->simulatedFailureResponse('POST /kanban/issues', $startedAt, 'Simulasi gagal membuat tiket baru (HTTP 500).');
+            return $this->simulatedFailureResponse(
+                'POST /kanban/issues',
+                $startedAt,
+                $isEn
+                    ? 'Simulated failure while creating a new issue (HTTP 500).'
+                    : 'Simulasi gagal membuat tiket baru (HTTP 500).'
+            );
         }
 
         if ($this->sandboxService->isIssueQuotaExceeded($sandboxToken)) {
@@ -33,12 +40,16 @@ class IssueController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => "Batas maksimal {$max} tiket per sesi sandbox tercapai. Hapus tiket atau klik Reset Demo.",
+                'message' => $isEn
+                    ? "Maximum limit of {$max} issues per sandbox session reached. Delete an issue or click Reset Demo."
+                    : "Batas maksimal {$max} tiket per sesi sandbox tercapai. Hapus tiket atau klik Reset Demo.",
                 'meta' => [
                     'action' => 'QUOTA_GUARD',
                     'status_code' => 422,
                     'duration_ms' => round((microtime(true) - $startedAt) * 1000, 1),
-                    'detail' => "Sandbox {$sandboxToken} mencapai batas {$max} tiket.",
+                    'detail' => $isEn
+                        ? "Sandbox {$sandboxToken} reached the {$max}-issue limit."
+                        : "Sandbox {$sandboxToken} mencapai batas {$max} tiket.",
                 ],
             ], 422);
         }
@@ -64,7 +75,9 @@ class IssueController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => "Tiket {$issue->ticket_code} berhasil dibuat.",
+            'message' => $isEn
+                ? "Issue {$issue->ticket_code} created successfully."
+                : "Tiket {$issue->ticket_code} berhasil dibuat.",
             'issue' => (new IssueResource($issue))->resolve(),
             'meta' => [
                 'action' => 'ISSUE_CREATED',
@@ -80,16 +93,25 @@ class IssueController extends Controller
     {
         $startedAt = microtime(true);
         $sandboxToken = $this->sandboxService->resolveSandboxToken($request);
+        $isEn = app()->getLocale() === 'en';
 
         if ($issue->sandbox_token !== $sandboxToken) {
             return response()->json([
                 'success' => false,
-                'message' => 'Tiket tidak ditemukan pada sesi sandbox aktif.',
+                'message' => $isEn
+                    ? 'Issue not found in the active sandbox session.'
+                    : 'Tiket tidak ditemukan pada sesi sandbox aktif.',
             ], 404);
         }
 
         if ($request->boolean('simulate_failure')) {
-            return $this->simulatedFailureResponse("PATCH /kanban/issues/{$issue->id}", $startedAt, 'Simulasi kegagalan server saat menyimpan perubahan tiket.');
+            return $this->simulatedFailureResponse(
+                "PATCH /kanban/issues/{$issue->id}",
+                $startedAt,
+                $isEn
+                    ? 'Simulated server failure while saving issue changes.'
+                    : 'Simulasi kegagalan server saat menyimpan perubahan tiket.'
+            );
         }
 
         $validated = $request->validated();
@@ -116,7 +138,9 @@ class IssueController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => "Tiket {$issue->ticket_code} diperbarui.",
+            'message' => $isEn
+                ? "Issue {$issue->ticket_code} updated."
+                : "Tiket {$issue->ticket_code} diperbarui.",
             'issue' => (new IssueResource($issue))->resolve(),
             'meta' => [
                 'action' => 'ISSUE_UPDATED',
@@ -132,16 +156,25 @@ class IssueController extends Controller
     {
         $startedAt = microtime(true);
         $sandboxToken = $this->sandboxService->resolveSandboxToken($request);
+        $isEn = app()->getLocale() === 'en';
 
         if ($issue->sandbox_token !== $sandboxToken) {
             return response()->json([
                 'success' => false,
-                'message' => 'Tiket tidak ditemukan pada sesi sandbox aktif.',
+                'message' => $isEn
+                    ? 'Issue not found in the active sandbox session.'
+                    : 'Tiket tidak ditemukan pada sesi sandbox aktif.',
             ], 404);
         }
 
         if ($request->boolean('simulate_failure')) {
-            return $this->simulatedFailureResponse("DELETE /kanban/issues/{$issue->id}", $startedAt, 'Simulasi gagal menghapus tiket — rollback Pinia dipicu.');
+            return $this->simulatedFailureResponse(
+                "DELETE /kanban/issues/{$issue->id}",
+                $startedAt,
+                $isEn
+                    ? 'Simulated failure deleting issue — Pinia rollback triggered.'
+                    : 'Simulasi gagal menghapus tiket — rollback Pinia dipicu.'
+            );
         }
 
         $ticketCode = $issue->ticket_code;
@@ -152,7 +185,9 @@ class IssueController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => "Tiket {$ticketCode} berhasil dihapus.",
+            'message' => $isEn
+                ? "Issue {$ticketCode} deleted successfully."
+                : "Tiket {$ticketCode} berhasil dihapus.",
             'deleted_id' => $issueId,
             'meta' => [
                 'action' => 'ISSUE_DELETED',
