@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { defineStore } from 'pinia';
+import { columnName, t } from '@/i18n';
 
 const deepClone = (value) => JSON.parse(JSON.stringify(value));
 
@@ -146,12 +147,24 @@ export const useKanbanStore = defineStore('kanban', {
             this.hydrated = true;
 
             if (this.telemetryLogs.length === 0) {
+                const durationMs = initialTelemetry?.durationMs ?? 0;
                 this.pushTelemetry({
                     status: 'HYDRATED',
-                    badge: 'INERTIA HYDRATED',
-                    text: initialTelemetry?.summary || 'HYDRATED VIA INERTIA PROPS (0 extra fetch)',
-                    detail: initialTelemetry?.detail || `Sandbox ${this.sandbox.token} siap tanpa loading screen.`,
-                    durationMs: initialTelemetry?.durationMs ?? 0,
+                    badgeKey: 'telemetry.badges.hydrated',
+                    textKey: 'telemetry.hydratedSummary',
+                    detailKey: initialTelemetry?.durationMs !== undefined
+                        ? 'telemetry.hydratedDetail'
+                        : 'telemetry.hydratedFallbackDetail',
+                    params: {
+                        token: this.sandbox.token || 'SANDBOX',
+                        durationMs,
+                    },
+                    badge: t('telemetry.badges.hydrated'),
+                    text: t('telemetry.hydratedSummary'),
+                    detail: initialTelemetry?.durationMs !== undefined
+                        ? t('telemetry.hydratedDetail', { token: this.sandbox.token || 'SANDBOX', durationMs })
+                        : t('telemetry.hydratedFallbackDetail', { token: this.sandbox.token || 'SANDBOX' }),
+                    durationMs,
                     statusCode: 200,
                 });
             }
@@ -197,23 +210,26 @@ export const useKanbanStore = defineStore('kanban', {
             if (this.simulateFailure) {
                 this.addToast({
                     type: 'warning',
-                    title: 'Simulate API Failure: ON',
-                    message: 'Aksi drag, edit, atau hapus berikutnya akan memicu HTTP 500 & rollback otomatis di Pinia.',
+                    title: t('toast.simFailureOnTitle'),
+                    message: t('toast.simFailureOnMessage'),
                     duration: 4500,
                 });
                 this.pushTelemetry({
                     status: 'WARNING',
-                    badge: 'FAULT INJECTION ON',
-                    text: 'Simulate API Failure diaktifkan — backend akan mengembalikan HTTP 500 untuk uji rollback',
-                    detail: 'Geser kartu sekarang untuk melihat Pinia Optimistic UI rollback.',
+                    badgeKey: 'telemetry.badges.faultOn',
+                    textKey: 'telemetry.faultOnText',
+                    detailKey: 'telemetry.faultOnDetail',
+                    badge: t('telemetry.badges.faultOn'),
+                    text: t('telemetry.faultOnText'),
+                    detail: t('telemetry.faultOnDetail'),
                     durationMs: 0,
                     statusCode: 500,
                 });
             } else {
                 this.addToast({
                     type: 'info',
-                    title: 'Simulate API Failure: OFF',
-                    message: 'Endpoint mutasi kembali normal (HTTP 200/201).',
+                    title: t('toast.simFailureOffTitle'),
+                    message: t('toast.simFailureOffMessage'),
                     duration: 3000,
                 });
             }
@@ -342,13 +358,15 @@ export const useKanbanStore = defineStore('kanban', {
                 this.triggerSyncedFlash(movedIssue.id);
 
                 const posDisplay = data?.meta?.position_display || movedIssue.position_display;
+                const targetColLabel = columnName(targetCol);
                 this.pushTelemetry({
                     status: data?.rebalanced ? 'REBALANCED' : 'SYNCED',
-                    badge: data?.rebalanced ? 'REBALANCED' : 'SYNCED',
+                    badgeKey: data?.rebalanced ? 'telemetry.badges.rebalanced' : 'telemetry.badges.synced',
+                    badge: data?.rebalanced ? t('telemetry.badges.rebalanced') : t('telemetry.badges.synced'),
                     text: `PATCH /kanban/issues/${movedIssue.id}/move | 200 OK (${serverMs}ms) | New Position: ${posDisplay}`,
                     detail: data?.rebalanced
-                        ? `Gap < 0.00001 terdeteksi → kolom ${targetCol.name} di-rebalance otomatis dalam 1 transaksi DB.`
-                        : `${movedIssue.ticket_code} dipindah ke ${targetCol.name} via 1 query UPDATE (Fractional Indexing).`,
+                        ? t('telemetry.moveRebalancedDetail', { column: targetColLabel })
+                        : t('telemetry.moveSyncedDetail', { code: movedIssue.ticket_code, column: targetColLabel }),
                     durationMs: serverMs,
                     statusCode: 200,
                 });
@@ -356,8 +374,8 @@ export const useKanbanStore = defineStore('kanban', {
                 if (data?.rebalanced) {
                     this.addToast({
                         type: 'info',
-                        title: 'Auto-Rebalancing Dijalankan',
-                        message: `Presisi posisi menyempit < 0.00001. Kolom ${targetCol.name} dirapikan otomatis dalam 1 DB transaction.`,
+                        title: t('toast.rebalancedTitle'),
+                        message: t('toast.rebalancedMessage', { column: targetColLabel }),
                     });
                 }
             } catch (error) {
@@ -368,12 +386,12 @@ export const useKanbanStore = defineStore('kanban', {
                 const statusCode = error?.response?.status || 500;
                 const serverMsg =
                     error?.response?.data?.message ||
-                    `Gagal menyinkronkan ${movedIssue.ticket_code} (HTTP ${statusCode}). Posisi dikembalikan.`;
+                    t('toast.moveFallbackError', { ticket: movedIssue.ticket_code, code: statusCode });
                 const serverMs = error?.response?.data?.meta?.duration_ms ?? Math.round(performance.now() - t0);
 
                 this.pushTelemetry({
                     status: 'ROLLBACK',
-                    badge: `ROLLBACK (${statusCode})`,
+                    badge: t('telemetry.badges.rollback', { code: statusCode }),
                     text: `PATCH /kanban/issues/${movedIssue.id}/move | ROLLBACK TRIGGERED (${statusCode}) (${serverMs}ms)`,
                     detail: serverMsg,
                     durationMs: serverMs,
@@ -382,7 +400,7 @@ export const useKanbanStore = defineStore('kanban', {
 
                 this.addToast({
                     type: 'error',
-                    title: `Optimistic Rollback (${statusCode})`,
+                    title: t('toast.moveRollbackTitle', { code: statusCode }),
                     message: serverMsg,
                     duration: 5200,
                 });
@@ -414,31 +432,33 @@ export const useKanbanStore = defineStore('kanban', {
                 this.triggerSyncedFlash(issue.id);
 
                 const serverMs = data?.meta?.duration_ms ?? Math.round(performance.now() - t0);
+                const colLabel = col ? columnName(col) : 'board';
                 this.pushTelemetry({
                     status: 'SYNCED',
-                    badge: 'CREATED 201',
+                    badgeKey: 'telemetry.badges.created',
+                    badge: t('telemetry.badges.created'),
                     text: `POST /kanban/issues | 201 Created (${serverMs}ms) | ${issue.ticket_code} @ ${issue.position_display}`,
-                    detail: `Tiket baru "${issue.title}" ditambahkan ke ${col?.name || 'board'}.`,
+                    detail: t('telemetry.createDetail', { title: issue.title, column: colLabel }),
                     durationMs: serverMs,
                     statusCode: 201,
                 });
 
                 this.addToast({
                     type: 'success',
-                    title: `${issue.ticket_code} Dibuat`,
-                    message: `Tiket berhasil disimpan pada kolom ${col?.name || ''}.`,
+                    title: t('toast.createSuccessTitle', { ticket: issue.ticket_code }),
+                    message: t('toast.createSuccessMessage', { column: colLabel }),
                 });
 
                 return { ok: true, issue };
             } catch (error) {
                 const statusCode = error?.response?.status || 500;
-                const serverMsg = error?.response?.data?.message || 'Gagal membuat tiket baru.';
+                const serverMsg = error?.response?.data?.message || t('toast.createFallbackError');
                 const validationErrors = error?.response?.data?.errors || {};
                 const serverMs = error?.response?.data?.meta?.duration_ms ?? Math.round(performance.now() - t0);
 
                 this.pushTelemetry({
                     status: 'ROLLBACK',
-                    badge: `ERROR (${statusCode})`,
+                    badge: t('telemetry.badges.error', { code: statusCode }),
                     text: `POST /kanban/issues | FAILED (${statusCode}) (${serverMs}ms)`,
                     detail: serverMsg,
                     durationMs: serverMs,
@@ -447,7 +467,7 @@ export const useKanbanStore = defineStore('kanban', {
 
                 this.addToast({
                     type: 'error',
-                    title: `Gagal Membuat Tiket (${statusCode})`,
+                    title: t('toast.createErrorTitle', { code: statusCode }),
                     message: serverMsg,
                 });
 
@@ -526,17 +546,18 @@ export const useKanbanStore = defineStore('kanban', {
                 const serverMs = data?.meta?.duration_ms ?? Math.round(performance.now() - t0);
                 this.pushTelemetry({
                     status: 'SYNCED',
-                    badge: 'SYNCED',
+                    badgeKey: 'telemetry.badges.synced',
+                    badge: t('telemetry.badges.synced'),
                     text: `PATCH /kanban/issues/${issueId} | 200 OK (${serverMs}ms) | ${optimisticIssue.ticket_code} updated`,
-                    detail: data?.message || 'Detail tiket berhasil disinkronkan.',
+                    detail: data?.message || t('telemetry.updateFallbackDetail'),
                     durationMs: serverMs,
                     statusCode: 200,
                 });
 
                 this.addToast({
                     type: 'success',
-                    title: `${optimisticIssue.ticket_code} Disimpan`,
-                    message: 'Perubahan detail tiket tersinkronisasi ke server.',
+                    title: t('toast.updateSuccessTitle', { ticket: optimisticIssue.ticket_code }),
+                    message: t('toast.updateSuccessMessage'),
                 });
 
                 return { ok: true };
@@ -546,13 +567,13 @@ export const useKanbanStore = defineStore('kanban', {
                 this.triggerRollbackFlash(issueId);
 
                 const statusCode = error?.response?.status || 500;
-                const serverMsg = error?.response?.data?.message || 'Gagal memperbarui tiket — perubahan dibatalkan.';
+                const serverMsg = error?.response?.data?.message || t('toast.updateFallbackError');
                 const validationErrors = error?.response?.data?.errors || {};
                 const serverMs = error?.response?.data?.meta?.duration_ms ?? Math.round(performance.now() - t0);
 
                 this.pushTelemetry({
                     status: 'ROLLBACK',
-                    badge: `ROLLBACK (${statusCode})`,
+                    badge: t('telemetry.badges.rollback', { code: statusCode }),
                     text: `PATCH /kanban/issues/${issueId} | ROLLBACK TRIGGERED (${statusCode}) (${serverMs}ms)`,
                     detail: serverMsg,
                     durationMs: serverMs,
@@ -561,7 +582,7 @@ export const useKanbanStore = defineStore('kanban', {
 
                 this.addToast({
                     type: 'error',
-                    title: `Update Rollback (${statusCode})`,
+                    title: t('toast.updateRollbackTitle', { code: statusCode }),
                     message: serverMsg,
                 });
 
@@ -598,17 +619,18 @@ export const useKanbanStore = defineStore('kanban', {
                 const serverMs = data?.meta?.duration_ms ?? Math.round(performance.now() - t0);
                 this.pushTelemetry({
                     status: 'SYNCED',
-                    badge: 'DELETED',
+                    badgeKey: 'telemetry.badges.deleted',
+                    badge: t('telemetry.badges.deleted'),
                     text: `DELETE /kanban/issues/${issueId} | 200 OK (${serverMs}ms) | ${ticketCode} removed`,
-                    detail: data?.message || `${ticketCode} dihapus dari sandbox.`,
+                    detail: data?.message || t('telemetry.deleteFallbackDetail', { code: ticketCode }),
                     durationMs: serverMs,
                     statusCode: 200,
                 });
 
                 this.addToast({
                     type: 'info',
-                    title: `${ticketCode} Dihapus`,
-                    message: 'Tiket berhasil dihapus dari papan sprint.',
+                    title: t('toast.deleteSuccessTitle', { ticket: ticketCode }),
+                    message: t('toast.deleteSuccessMessage'),
                 });
 
                 return { ok: true };
@@ -617,12 +639,12 @@ export const useKanbanStore = defineStore('kanban', {
                 this.triggerRollbackFlash(issueId);
 
                 const statusCode = error?.response?.status || 500;
-                const serverMsg = error?.response?.data?.message || `Gagal menghapus ${ticketCode} — tiket dikembalikan.`;
+                const serverMsg = error?.response?.data?.message || t('toast.deleteFallbackError', { ticket: ticketCode });
                 const serverMs = error?.response?.data?.meta?.duration_ms ?? Math.round(performance.now() - t0);
 
                 this.pushTelemetry({
                     status: 'ROLLBACK',
-                    badge: `ROLLBACK (${statusCode})`,
+                    badge: t('telemetry.badges.rollback', { code: statusCode }),
                     text: `DELETE /kanban/issues/${issueId} | ROLLBACK TRIGGERED (${statusCode}) (${serverMs}ms)`,
                     detail: serverMsg,
                     durationMs: serverMs,
@@ -631,7 +653,7 @@ export const useKanbanStore = defineStore('kanban', {
 
                 this.addToast({
                     type: 'error',
-                    title: `Delete Rollback (${statusCode})`,
+                    title: t('toast.deleteRollbackTitle', { code: statusCode }),
                     message: serverMsg,
                 });
 
@@ -662,26 +684,30 @@ export const useKanbanStore = defineStore('kanban', {
                 const serverMs = data?.meta?.duration_ms ?? Math.round(performance.now() - t0);
                 this.pushTelemetry({
                     status: 'HYDRATED',
-                    badge: 'DEMO RESET',
+                    badgeKey: 'telemetry.badges.demoReset',
+                    detailKey: 'telemetry.resetDetail',
+                    badge: t('telemetry.badges.demoReset'),
                     text: `POST /kanban/reset | 200 OK (${serverMs}ms) | Seeded ${data?.meta?.seeded ?? 10} issues`,
-                    detail: 'Papan Kanban kembali ke kondisi awal seeder sprint.',
+                    detail: t('telemetry.resetDetail'),
                     durationMs: serverMs,
                     statusCode: 200,
                 });
 
                 this.addToast({
                     type: 'success',
-                    title: 'Demo Di-Reset',
-                    message: 'Seluruh tiket & posisi Fractional Index telah dikembalikan ke kondisi awal.',
+                    title: t('toast.resetSuccessTitle'),
+                    message: t('toast.resetSuccessMessage'),
                 });
             } catch (error) {
                 const statusCode = error?.response?.status || 500;
-                const serverMsg = error?.response?.data?.message || 'Gagal melakukan reset demo.';
+                const serverMsg = error?.response?.data?.message || t('toast.resetFallbackError');
                 const serverMs = error?.response?.data?.meta?.duration_ms ?? Math.round(performance.now() - t0);
 
                 this.pushTelemetry({
                     status: 'ROLLBACK',
-                    badge: statusCode === 429 ? 'COOLDOWN 429' : `ERROR (${statusCode})`,
+                    badge: statusCode === 429
+                        ? t('telemetry.badges.cooldown')
+                        : t('telemetry.badges.error', { code: statusCode }),
                     text: `POST /kanban/reset | HTTP ${statusCode} (${serverMs}ms)`,
                     detail: serverMsg,
                     durationMs: serverMs,
@@ -690,7 +716,7 @@ export const useKanbanStore = defineStore('kanban', {
 
                 this.addToast({
                     type: 'warning',
-                    title: statusCode === 429 ? 'Cooldown Anti-Spam (429)' : 'Reset Gagal',
+                    title: statusCode === 429 ? t('toast.resetCooldownTitle') : t('toast.resetErrorTitle'),
                     message: serverMsg,
                 });
             } finally {
