@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import draggable from 'vuedraggable';
 import { Plus } from 'lucide-vue-next';
 import { useKanbanStore } from '@/stores/useKanbanStore';
+import { useI18n } from '@/i18n';
 import TaskCard from './TaskCard.vue';
 
 const props = defineProps({
@@ -13,6 +14,7 @@ const props = defineProps({
 });
 
 const store = useKanbanStore();
+const { t, columnName } = useI18n();
 const isDesktop = ref(typeof window !== 'undefined' ? window.innerWidth >= 1024 : true);
 const syncViewport = () => {
     isDesktop.value = window.innerWidth >= 1024;
@@ -76,7 +78,7 @@ const onDragChange = (evt) => {
             <div class="flex min-w-0 items-center gap-2">
                 <span class="h-2 w-2 shrink-0 rounded-full" :class="columnAccentDot"></span>
                 <h2 class="truncate text-xs font-bold uppercase tracking-wider text-slate-800">
-                    {{ column.name }}
+                    {{ columnName(column) }}
                 </h2>
                 <span
                     class="inline-flex min-w-[22px] items-center justify-center rounded-md border border-workbench-card-border bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700"
@@ -94,7 +96,7 @@ const onDragChange = (evt) => {
                 type="button"
                 @click="store.openCreateDrawer(column.id)"
                 class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-transparent text-slate-500 transition-colors hover:border-workbench-card-border hover:bg-white hover:text-workbench-ink"
-                :title="`Tambah tiket ke ${column.name}`"
+                :title="t('column.addIssueTo', { column: columnName(column) })"
             >
                 <Plus class="h-3.5 w-3.5" />
             </button>
@@ -135,8 +137,8 @@ const onDragChange = (evt) => {
                     v-if="column.issues.length === 0 && !store.isDragging"
                     class="pointer-events-none absolute inset-x-2.5 top-2.5 flex h-32 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-workbench-canvas/70 px-4 text-center"
                 >
-                    <p class="text-xs font-medium text-slate-500">Belum ada tiket</p>
-                    <p class="mt-0.5 text-[11px] text-slate-400">Geser kartu ke sini atau klik +</p>
+                    <p class="text-xs font-medium text-slate-500">{{ t('column.emptyTitle') }}</p>
+                    <p class="mt-0.5 text-[11px] text-slate-400">{{ t('column.emptySubtitle') }}</p>
                 </div>
             </template>
 
@@ -153,8 +155,8 @@ const onDragChange = (evt) => {
                         v-if="(filteredColumn?.filteredIssues?.length || 0) === 0"
                         class="flex h-32 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-workbench-canvas/60 px-4 text-center"
                     >
-                        <p class="text-xs font-medium text-slate-500">Tidak ada tiket cocok</p>
-                        <p class="mt-0.5 text-[11px] text-slate-400">Sesuaikan kata kunci / filter</p>
+                        <p class="text-xs font-medium text-slate-500">{{ t('column.filteredEmptyTitle') }}</p>
+                        <p class="mt-0.5 text-[11px] text-slate-400">{{ t('column.filteredEmptySubtitle') }}</p>
                     </div>
                 </div>
             </template>
@@ -168,7 +170,7 @@ const onDragChange = (evt) => {
                 class="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-transparent py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-workbench-card-border hover:bg-white hover:text-workbench-ink"
             >
                 <Plus class="h-3.5 w-3.5" />
-                <span>Tambah Tiket</span>
+                <span>{{ t('column.addIssue') }}</span>
             </button>
         </div>
     </div>
