@@ -2,10 +2,27 @@
 import { computed } from 'vue';
 import { Activity, ChevronDown, ChevronUp, Terminal } from 'lucide-vue-next';
 import { useKanbanStore } from '@/stores/useKanbanStore';
+import { useI18n } from '@/i18n';
 
 const store = useKanbanStore();
+const { t } = useI18n();
 
 const latest = computed(() => store.latestTelemetry);
+
+const resolveBadge = (entry) => {
+    if (!entry) return t('telemetry.defaultBadge');
+    return entry.badgeKey ? t(entry.badgeKey, entry.params || {}) : entry.badge;
+};
+
+const resolveText = (entry) => {
+    if (!entry) return t('telemetry.defaultText');
+    return entry.textKey ? t(entry.textKey, entry.params || {}) : entry.text;
+};
+
+const resolveDetail = (entry) => {
+    if (!entry) return '';
+    return entry.detailKey ? t(entry.detailKey, entry.params || {}) : entry.detail;
+};
 
 const badgeClasses = (status) => {
     switch (status) {
@@ -53,9 +70,9 @@ const dotClasses = (status) => {
                 <div class="mb-2 flex items-center justify-between text-[11px] font-mono text-slate-400">
                     <span class="inline-flex items-center gap-1.5 font-semibold text-slate-300">
                         <Terminal class="h-3.5 w-3.5 text-blue-400" />
-                        SYSTEM PROOF &amp; FRACTIONAL INDEX TELEMETRY LOG
+                        {{ t('telemetry.drawerTitle') }}
                     </span>
-                    <span>{{ store.telemetryLogs.length }} events recorded</span>
+                    <span>{{ t('telemetry.eventsRecorded', { count: store.telemetryLogs.length }) }}</span>
                 </div>
                 <ul class="space-y-1.5 font-mono text-[11px]">
                     <li
@@ -69,12 +86,12 @@ const dotClasses = (status) => {
                                 class="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold"
                                 :class="badgeClasses(entry.status)"
                             >
-                                {{ entry.badge }}
+                                {{ resolveBadge(entry) }}
                             </span>
-                            <span class="truncate text-slate-100">{{ entry.text }}</span>
+                            <span class="truncate text-slate-100">{{ resolveText(entry) }}</span>
                         </div>
                         <span class="truncate text-[10px] text-slate-400 sm:max-w-md sm:text-right">
-                            {{ entry.detail }}
+                            {{ resolveDetail(entry) }}
                         </span>
                     </li>
                 </ul>
@@ -93,12 +110,12 @@ const dotClasses = (status) => {
                         class="inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-bold tracking-wide"
                         :class="badgeClasses(latest?.status)"
                     >
-                        {{ latest?.badge || 'INERTIA HYDRATED' }}
+                        {{ resolveBadge(latest) }}
                     </span>
                 </span>
 
                 <span class="truncate text-slate-100">
-                    {{ latest?.text || 'HYDRATED VIA INERTIA PROPS (0 extra fetch)' }}
+                    {{ resolveText(latest) }}
                 </span>
             </div>
 
@@ -108,7 +125,7 @@ const dotClasses = (status) => {
                 class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded border border-slate-700 bg-slate-800/80 px-2 py-1 font-mono text-[10px] font-semibold text-slate-200 transition-colors hover:border-slate-500 hover:bg-slate-700"
             >
                 <Activity class="h-3 w-3 text-blue-400" />
-                <span class="hidden sm:inline">Proof Log</span>
+                <span class="hidden sm:inline">{{ t('telemetry.proofLog') }}</span>
                 <span>({{ store.telemetryLogs.length }})</span>
                 <component :is="store.telemetryExpanded ? ChevronDown : ChevronUp" class="h-3 w-3" />
             </button>
