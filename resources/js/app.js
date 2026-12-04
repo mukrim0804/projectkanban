@@ -2,6 +2,7 @@ import axios from 'axios';
 import { createApp, h } from 'vue';
 import { createInertiaApp } from '@inertiajs/vue3';
 import { createPinia } from 'pinia';
+import { initLocale, t } from '@/i18n';
 import '../css/app.css';
 
 // Configure Axios for same-origin Laravel CSRF + JSON responses
@@ -19,7 +20,7 @@ window.axios = axios;
 const pages = import.meta.glob('./Pages/**/*.vue', { eager: true });
 
 createInertiaApp({
-    title: (title) => (title ? `${title} · Engineering Kanban` : 'Engineering Kanban Workbench'),
+    title: (title) => (title ? `${title} · ${t('app.shortTitle')}` : t('app.title')),
     resolve: (name) => {
         const page = pages[`./Pages/${name}.vue`];
         if (!page) {
@@ -28,6 +29,8 @@ createInertiaApp({
         return page;
     },
     setup({ el, App, props, plugin }) {
+        initLocale(props.initialPage?.props?.locale);
+
         const pinia = createPinia();
 
         createApp({ render: () => h(App, props) })
