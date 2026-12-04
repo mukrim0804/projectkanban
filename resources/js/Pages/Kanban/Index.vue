@@ -1,8 +1,9 @@
 <script setup>
-import { Head } from '@inertiajs/vue3';
+import { Head, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import { useKanbanStore } from '@/stores/useKanbanStore';
+import { initLocale, useI18n } from '@/i18n';
 import TopToolbar from '@/Components/Kanban/TopToolbar.vue';
 import GuideBanner from '@/Components/Kanban/GuideBanner.vue';
 import FilterBar from '@/Components/Kanban/FilterBar.vue';
@@ -10,6 +11,28 @@ import KanbanColumn from '@/Components/Kanban/KanbanColumn.vue';
 import IssueDrawer from '@/Components/Kanban/IssueDrawer.vue';
 import TelemetryBar from '@/Components/Kanban/TelemetryBar.vue';
 import ToastStack from '@/Components/Kanban/ToastStack.vue';
+
+const { locale, t, columnName } = useI18n();
+const page = usePage();
+
+watch(
+    () => page.props.locale,
+    (nextServerLocale) => {
+        if (nextServerLocale) {
+            initLocale(nextServerLocale);
+        }
+    }
+);
+
+watch(
+    () => locale.value,
+    () => {
+        if (typeof document !== 'undefined') {
+            document.title = `${t('page.title')} · ${t('app.shortTitle')}`;
+        }
+    },
+    { immediate: true }
+);
 
 const props = defineProps({
     initialColumns: {
@@ -57,12 +80,12 @@ const activeColumnIndex = computed(() =>
 );
 
 const leftColumnName = computed(() =>
-    activeColumnIndex.value > 0 ? store.columns[activeColumnIndex.value - 1]?.name : ''
+    activeColumnIndex.value > 0 ? columnName(store.columns[activeColumnIndex.value - 1]) : ''
 );
 
 const rightColumnName = computed(() =>
     activeColumnIndex.value >= 0 && activeColumnIndex.value < store.columns.length - 1
-        ? store.columns[activeColumnIndex.value + 1]?.name
+        ? columnName(store.columns[activeColumnIndex.value + 1])
         : ''
 );
 
@@ -254,7 +277,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <Head title="Sprint Board" />
+    <Head :title="t('page.title')" />
 
     <div class="flex min-h-screen flex-col bg-workbench-canvas pb-14">
         <TopToolbar />
@@ -263,7 +286,7 @@ onBeforeUnmount(() => {
 
         <!-- Mobile Quick Column Tabs (< lg) -->
         <nav
-            aria-label="Navigasi kolom mobile"
+            :aria-label="t('board.mobileColumnNav')"
             class="mx-auto mt-3 flex w-full max-w-[1600px] items-center gap-1.5 overflow-x-auto px-4 lg:hidden"
         >
             <button
@@ -278,7 +301,7 @@ onBeforeUnmount(() => {
                         : 'border-workbench-card-border bg-white text-slate-700 hover:bg-slate-50'
                 "
             >
-                <span>{{ col.name }}</span>
+                <span>{{ columnName(col) }}</span>
                 <span
                     class="rounded px-1 font-mono text-[10px]"
                     :class="
