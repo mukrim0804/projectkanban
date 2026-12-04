@@ -2,8 +2,10 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { AlertTriangle, Check, Plus, Trash2, X } from 'lucide-vue-next';
 import { useKanbanStore } from '@/stores/useKanbanStore';
+import { useI18n } from '@/i18n';
 
 const store = useKanbanStore();
+const { t, columnName, typeLabel, priorityLabel } = useI18n();
 
 const isOpen = computed(() => store.drawerMode !== 'closed');
 const isEdit = computed(() => store.drawerMode === 'edit');
@@ -57,7 +59,7 @@ const handleSubmit = async () => {
     validationErrors.value = {};
 
     if (!form.title.trim() || form.title.trim().length < 3) {
-        validationErrors.value = { title: ['Judul tiket minimal 3 karakter.'] };
+        validationErrors.value = { title: [t('drawer.validation.titleMin')] };
         return;
     }
 
@@ -139,7 +141,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
                             v-else
                             class="rounded border border-workbench-ink/25 bg-blue-50 px-2 py-0.5 font-mono text-xs font-bold text-workbench-ink"
                         >
-                            NEW ISSUE
+                            {{ t('drawer.newIssueBadge') }}
                         </span>
                         <span
                             v-if="isEdit && store.selectedIssue"
@@ -153,7 +155,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
                         type="button"
                         @click="store.closeDrawer()"
                         class="cursor-pointer rounded-md p-1.5 text-slate-500 transition-colors hover:bg-white hover:text-slate-900"
-                        aria-label="Tutup drawer"
+                        :aria-label="t('drawer.closeAria')"
                     >
                         <X class="h-4 w-4" />
                     </button>
@@ -165,7 +167,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
                     class="flex items-center gap-2 border-b border-red-200 bg-red-50 px-5 py-2 text-xs font-medium text-red-700"
                 >
                     <AlertTriangle class="h-3.5 w-3.5 shrink-0" />
-                    <span>Mode <strong>Simulate API Failure</strong> aktif â€” mutasi akan memicu rollback (HTTP 500).</span>
+                    <span>
+                        <template v-if="t('drawer.simulateWarningPrefix')">{{ t('drawer.simulateWarningPrefix') }} </template>
+                        <strong>{{ t('drawer.simulateWarningHighlight') }}</strong>
+                        {{ t('drawer.simulateWarningSuffix') }}
+                    </span>
                 </div>
 
                 <!-- Drawer Body -->
@@ -173,13 +179,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
                     <!-- Title -->
                     <div>
                         <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                            Judul Tiket <span class="text-red-500">*</span>
+                            {{ t('drawer.titleLabel') }} <span class="text-red-500">*</span>
                         </label>
                         <input
                             v-model="form.title"
                             type="text"
                             maxlength="180"
-                            placeholder="Contoh: Optimasi query fractional indexing di kolom review"
+                            :placeholder="t('drawer.titlePlaceholder')"
                             class="w-full rounded-lg border border-workbench-card-border bg-white px-3 py-2 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-workbench-ink focus:outline-none"
                             required
                         />
@@ -192,27 +198,27 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
                             <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                                Status Kolom
+                                {{ t('drawer.columnLabel') }}
                             </label>
                             <select
                                 v-model="form.column_id"
                                 class="w-full rounded-lg border border-workbench-card-border bg-workbench-canvas px-3 py-2 text-xs font-semibold text-slate-800 focus:border-workbench-ink focus:bg-white focus:outline-none"
                             >
                                 <option v-for="col in store.columns" :key="col.id" :value="col.id">
-                                    {{ col.name }}
+                                    {{ columnName(col) }}
                                 </option>
                             </select>
                         </div>
 
                         <div>
                             <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                                Assignee
+                                {{ t('drawer.assigneeLabel') }}
                             </label>
                             <select
                                 v-model="form.assignee_id"
                                 class="w-full rounded-lg border border-workbench-card-border bg-workbench-canvas px-3 py-2 text-xs font-semibold text-slate-800 focus:border-workbench-ink focus:bg-white focus:outline-none"
                             >
-                                <option value="">Unassigned</option>
+                                <option value="">{{ t('common.unassigned') }}</option>
                                 <option v-for="member in store.members" :key="member.id" :value="String(member.id)">
                                     {{ member.name }} ({{ member.role }})
                                 </option>
@@ -224,30 +230,30 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
                             <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                                Tipe Tiket
+                                {{ t('drawer.typeLabel') }}
                             </label>
                             <select
                                 v-model="form.type"
                                 class="w-full rounded-lg border border-workbench-card-border bg-workbench-canvas px-3 py-2 text-xs font-semibold text-slate-800 focus:border-workbench-ink focus:bg-white focus:outline-none"
                             >
-                                <option value="feature">Feature</option>
-                                <option value="bug">Bug</option>
-                                <option value="refactor">Refactor</option>
+                                <option value="feature">{{ typeLabel('feature') }}</option>
+                                <option value="bug">{{ typeLabel('bug') }}</option>
+                                <option value="refactor">{{ typeLabel('refactor') }}</option>
                             </select>
                         </div>
 
                         <div>
                             <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                                Level Prioritas
+                                {{ t('drawer.priorityLabel') }}
                             </label>
                             <select
                                 v-model="form.priority"
                                 class="w-full rounded-lg border border-workbench-card-border bg-workbench-canvas px-3 py-2 text-xs font-semibold text-slate-800 focus:border-workbench-ink focus:bg-white focus:outline-none"
                             >
-                                <option value="urgent">Urgent</option>
-                                <option value="high">High</option>
-                                <option value="medium">Medium</option>
-                                <option value="low">Low</option>
+                                <option value="urgent">{{ priorityLabel('urgent') }}</option>
+                                <option value="high">{{ priorityLabel('high') }}</option>
+                                <option value="medium">{{ priorityLabel('medium') }}</option>
+                                <option value="low">{{ priorityLabel('low') }}</option>
                             </select>
                         </div>
                     </div>
@@ -255,13 +261,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
                     <!-- Description -->
                     <div class="flex-1">
                         <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                            Catatan Teknis / Deskripsi
+                            {{ t('drawer.descriptionLabel') }}
                         </label>
                         <textarea
                             v-model="form.description"
                             rows="6"
                             maxlength="2000"
-                            placeholder="Tuliskan konteks teknis, acceptance criteria, atau catatan investigasi..."
+                            :placeholder="t('drawer.descriptionPlaceholder')"
                             class="w-full resize-y rounded-lg border border-workbench-card-border bg-white px-3 py-2.5 text-sm leading-relaxed text-slate-800 placeholder:text-slate-400 focus:border-workbench-ink focus:outline-none"
                         ></textarea>
                     </div>
@@ -272,7 +278,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
                         class="rounded-lg border border-workbench-track-border bg-workbench-canvas p-3 font-mono text-[11px] text-slate-600"
                     >
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span>ISSUE ID: #{{ store.selectedIssue.id }}</span>
+                            <span>{{ t('drawer.issueIdLabel') }}: #{{ store.selectedIssue.id }}</span>
                             <span>DECIMAL(20,10): {{ store.selectedIssue.position }}</span>
                         </div>
                     </div>
@@ -288,7 +294,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
                                     class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100"
                                 >
                                     <Trash2 class="h-3.5 w-3.5" />
-                                    <span>Hapus</span>
+                                    <span>{{ t('common.delete') }}</span>
                                 </button>
                             </template>
                             <template v-else>
@@ -298,14 +304,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
                                     class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-red-700"
                                 >
                                     <Check class="h-3.5 w-3.5" />
-                                    <span>Konfirmasi Hapus</span>
+                                    <span>{{ t('common.confirmDelete') }}</span>
                                 </button>
                                 <button
                                     type="button"
                                     @click="confirmDelete = false"
                                     class="cursor-pointer rounded-lg border border-workbench-card-border px-2.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
                                 >
-                                    Batal
+                                    {{ t('common.cancel') }}
                                 </button>
                             </template>
                         </div>
@@ -318,7 +324,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
                                 @click="store.closeDrawer()"
                                 class="cursor-pointer rounded-lg border border-workbench-card-border bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
                             >
-                                Batal
+                                {{ t('common.cancel') }}
                             </button>
                             <button
                                 type="submit"
@@ -329,10 +335,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
                                 <span>
                                     {{
                                         store.isSubmittingForm
-                                            ? 'Menyimpan...'
+                                            ? t('common.saving')
                                             : isCreate
-                                                ? 'Buat Tiket'
-                                                : 'Simpan Perubahan'
+                                                ? t('drawer.createSubmit')
+                                                : t('drawer.saveSubmit')
                                     }}
                                 </span>
                             </button>
