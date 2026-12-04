@@ -20,11 +20,14 @@ class MoveIssueController extends Controller
     {
         $startedAt = microtime(true);
         $sandboxToken = $this->sandboxService->resolveSandboxToken($request);
+        $isEn = app()->getLocale() === 'en';
 
         if ($issue->sandbox_token !== $sandboxToken) {
             return response()->json([
                 'success' => false,
-                'message' => 'Tiket tidak ditemukan pada sesi sandbox aktif.',
+                'message' => $isEn
+                    ? 'Issue not found in the active sandbox session.'
+                    : 'Tiket tidak ditemukan pada sesi sandbox aktif.',
             ], 404);
         }
 
@@ -34,7 +37,9 @@ class MoveIssueController extends Controller
             return response()->json([
                 'success' => false,
                 'simulated' => true,
-                'message' => "Simulasi API Failure aktif: perpindahan {$issue->ticket_code} ditolak server (HTTP 500). Pinia memulihkan snapshot posisi awal.",
+                'message' => $isEn
+                    ? "Simulated API Failure active: moving {$issue->ticket_code} was rejected by the server (HTTP 500). Pinia restored the initial position snapshot."
+                    : "Simulasi API Failure aktif: perpindahan {$issue->ticket_code} ditolak server (HTTP 500). Pinia memulihkan snapshot posisi awal.",
                 'meta' => [
                     'action' => 'ROLLBACK_TRIGGERED',
                     'status_code' => 500,
