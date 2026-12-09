@@ -1,30 +1,31 @@
-﻿<script setup>
+﻿<script setup lang="ts">
 import { computed } from 'vue';
 import { Activity, ChevronDown, ChevronUp, Terminal } from 'lucide-vue-next';
 import { useKanbanStore } from '@/stores/useKanbanStore';
 import { useI18n } from '@/i18n';
+import type { TelemetryEvent, TelemetryStatus } from '@/types/kanban';
 
 const store = useKanbanStore();
 const { t } = useI18n();
 
-const latest = computed(() => store.latestTelemetry);
+const latest = computed<TelemetryEvent | null>(() => store.latestTelemetry);
 
-const resolveBadge = (entry) => {
+const resolveBadge = (entry: TelemetryEvent | null): string => {
     if (!entry) return t('telemetry.defaultBadge');
-    return entry.badgeKey ? t(entry.badgeKey, entry.params || {}) : entry.badge;
+    return entry.badgeKey ? t(entry.badgeKey, entry.params ?? {}) : entry.badge;
 };
 
-const resolveText = (entry) => {
+const resolveText = (entry: TelemetryEvent | null): string => {
     if (!entry) return t('telemetry.defaultText');
-    return entry.textKey ? t(entry.textKey, entry.params || {}) : entry.text;
+    return entry.textKey ? t(entry.textKey, entry.params ?? {}) : entry.text;
 };
 
-const resolveDetail = (entry) => {
+const resolveDetail = (entry: TelemetryEvent | null): string => {
     if (!entry) return '';
-    return entry.detailKey ? t(entry.detailKey, entry.params || {}) : entry.detail;
+    return entry.detailKey ? t(entry.detailKey, entry.params ?? {}) : entry.detail;
 };
 
-const badgeClasses = (status) => {
+const badgeClasses = (status: TelemetryStatus | undefined): string => {
     switch (status) {
         case 'HYDRATED':
             return 'bg-blue-500/20 text-blue-200 border-blue-400/40';
@@ -41,7 +42,7 @@ const badgeClasses = (status) => {
     }
 };
 
-const dotClasses = (status) => {
+const dotClasses = (status: TelemetryStatus | undefined): string => {
     switch (status) {
         case 'HYDRATED':
             return 'bg-blue-400';

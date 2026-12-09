@@ -1,4 +1,4 @@
-export default {
+const id = {
     app: {
         title: 'Papan Kanban Engineering',
         shortTitle: 'Kanban Engineering',
@@ -160,4 +160,6 @@ export default {
         resetErrorTitle: 'Reset Gagal',
         resetFallbackError: 'Gagal melakukan reset demo.',
     },
-};
+} as const;
+
+export default id;

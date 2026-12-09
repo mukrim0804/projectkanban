@@ -1,21 +1,26 @@
 import { computed, ref } from 'vue';
+import type { Column, IssuePriority, IssueType, Locale } from '@/types/kanban';
 import en from './en';
 import id from './id';
 
-const SUPPORTED_LOCALES = ['id', 'en'];
+const SUPPORTED_LOCALES: readonly Locale[] = ['id', 'en'];
 const SHARED_COOKIE_NAME = 'mukrim_lang';
 const SHARED_ROOT_DOMAIN = 'mukrim.my.id';
 const COOKIE_MAX_AGE = 31536000; // 1 year
 
-const messages = { id, en };
-const locale = ref('id');
-
-export const normalizeLocale = (value) => {
-    const normalized = String(value || '').trim().toLowerCase();
-    return SUPPORTED_LOCALES.includes(normalized) ? normalized : null;
+type MessageTree = {
+    readonly [key: string]: string | MessageTree;
 };
 
-export const readSharedCookie = () => {
+const messages: Record<Locale, MessageTree> = { id, en };
+const locale = ref<Locale>('id');
+
+export const normalizeLocale = (value: unknown): Locale | null => {
+    const normalized = String(value ?? '').trim().toLowerCase();
+    return SUPPORTED_LOCALES.includes(normalized as Locale) ? (normalized as Locale) : null;
+};
+
+export const readSharedCookie = (): Locale | null => {
     if (typeof document === 'undefined') return null;
     const prefix = `${SHARED_COOKIE_NAME}=`;
     const parts = document.cookie ? document.cookie.split(';') : [];
@@ -28,7 +33,7 @@ export const readSharedCookie = () => {
     return null;
 };
 
-export const readQueryLocale = () => {
+export const readQueryLocale = (): Locale | null => {
     if (typeof window === 'undefined') return null;
     try {
         const params = new URLSearchParams(window.location.search);
@@ -38,7 +43,7 @@ export const readQueryLocale = () => {
     }
 };
 
-export const getSharedCookieDomain = () => {
+export const getSharedCookieDomain = (): string | null => {
     if (typeof window === 'undefined') return null;
     const host = window.location.hostname.toLowerCase();
     if (host === SHARED_ROOT_DOMAIN || host.endsWith(`.${SHARED_ROOT_DOMAIN}`)) {
@@ -47,9 +52,9 @@ export const getSharedCookieDomain = () => {
     return null;
 };
 
-export const writeSharedLocaleCookie = (nextLocale) => {
+export const writeSharedLocaleCookie = (nextLocale: string): void => {
     if (typeof document === 'undefined') return;
-    const resolved = normalizeLocale(nextLocale) || 'id';
+    const resolved = normalizeLocale(nextLocale) ?? 'id';
     const domain = getSharedCookieDomain();
     const parts = [
         `${SHARED_COOKIE_NAME}=${resolved}`,
@@ -66,7 +71,7 @@ export const writeSharedLocaleCookie = (nextLocale) => {
     document.cookie = parts.join('; ');
 };
 
-export const stripLangQueryParam = () => {
+export const stripLangQueryParam = (): void => {
     if (typeof window === 'undefined' || !window.history?.replaceState) return;
     try {
         const url = new URL(window.location.href);
@@ -81,18 +86,18 @@ export const stripLangQueryParam = () => {
     }
 };
 
-const syncHtmlLang = (code) => {
+const syncHtmlLang = (code: Locale): void => {
     if (typeof document !== 'undefined' && document.documentElement) {
         document.documentElement.lang = code;
     }
 };
 
-export const initLocale = (serverLocale = null) => {
+export const initLocale = (serverLocale: unknown = null): Locale => {
     const queryLocale = readQueryLocale();
     const cookieLocale = readSharedCookie();
     const inertiaLocale = normalizeLocale(serverLocale);
 
-    const resolved = queryLocale || cookieLocale || inertiaLocale || 'id';
+    const resolved: Locale = queryLocale ?? cookieLocale ?? inertiaLocale ?? 'id';
     locale.value = resolved;
     syncHtmlLang(resolved);
 
@@ -103,8 +108,8 @@ export const initLocale = (serverLocale = null) => {
     return resolved;
 };
 
-export const setLocale = (nextLocale, { syncServer = true } = {}) => {
-    const resolved = normalizeLocale(nextLocale) || 'id';
+export const setLocale = (nextLocale: string, { syncServer = true }: { syncServer?: boolean } = {}): Locale => {
+    const resolved: Locale = normalizeLocale(nextLocale) ?? 'id';
     locale.value = resolved;
     syncHtmlLang(resolved);
     writeSharedLocaleCookie(resolved);
@@ -124,13 +129,13 @@ export const setLocale = (nextLocale, { syncServer = true } = {}) => {
     return resolved;
 };
 
-export const toggleLocale = () => setLocale(locale.value === 'id' ? 'en' : 'id');
+export const toggleLocale = (): Locale => setLocale(locale.value === 'id' ? 'en' : 'id');
 
-const lookup = (dict, key) => {
+const lookup = (dict: MessageTree, key: string): string | MessageTree | undefined => {
     const segments = String(key).split('.');
-    let cursor = dict;
+    let cursor: string | MessageTree = dict;
     for (const seg of segments) {
-        if (cursor && Object.prototype.hasOwnProperty.call(cursor, seg)) {
+        if (typeof cursor === 'object' && cursor !== null && Object.prototype.hasOwnProperty.call(cursor, seg)) {
             cursor = cursor[seg];
         } else {
             return undefined;
@@ -139,7 +144,7 @@ const lookup = (dict, key) => {
     return cursor;
 };
 
-export const t = (key, params = {}) => {
+export const t = (key: string, params: Record<string, string | number> = {}): string => {
     let value = lookup(messages[locale.value], key);
     if (value === undefined) {
         value = lookup(messages.id, key);
@@ -147,12 +152,12 @@ export const t = (key, params = {}) => {
     if (typeof value !== 'string') {
         return key;
     }
-    return value.replace(/\{(\w+)\}/g, (_, token) =>
+    return value.replace(/\{(\w+)\}/g, (_, token: string) =>
         Object.prototype.hasOwnProperty.call(params, token) ? String(params[token]) : `{${token}}`
     );
 };
 
-export const columnName = (column) => {
+export const columnName = (column: Pick<Column, 'slug' | 'name'> | string | null | undefined): string => {
     if (!column) return '';
     if (typeof column === 'string') {
         const key = `columns.${column}`;
@@ -165,13 +170,13 @@ export const columnName = (column) => {
     return translated === key ? column.name || slug : translated;
 };
 
-export const typeLabel = (type) => {
+export const typeLabel = (type: IssueType | string): string => {
     const key = `types.${type}`;
     const translated = t(key);
     return translated === key ? type : translated;
 };
 
-export const priorityLabel = (priority) => {
+export const priorityLabel = (priority: IssuePriority | string): string => {
     const key = `priorities.${priority}`;
     const translated = t(key);
     return translated === key ? priority : translated;

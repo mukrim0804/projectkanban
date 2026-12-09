@@ -1,4 +1,4 @@
-export default {
+const en = {
     app: {
         title: 'Engineering Kanban Workbench',
         shortTitle: 'Engineering Kanban',
@@ -160,4 +160,6 @@ export default {
         resetErrorTitle: 'Reset Failed',
         resetFallbackError: 'Failed to reset demo.',
     },
-};
+} as const;
+
+export default en;

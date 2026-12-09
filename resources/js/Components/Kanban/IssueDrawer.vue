@@ -1,20 +1,30 @@
-﻿<script setup>
+﻿<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { AlertTriangle, Check, Plus, Trash2, X } from 'lucide-vue-next';
 import { useKanbanStore } from '@/stores/useKanbanStore';
 import { useI18n } from '@/i18n';
+import type { IssueFormPayload, IssuePriority, IssueType, ValidationErrors } from '@/types/kanban';
 
 const store = useKanbanStore();
 const { t, columnName, typeLabel, priorityLabel } = useI18n();
 
-const isOpen = computed(() => store.drawerMode !== 'closed');
-const isEdit = computed(() => store.drawerMode === 'edit');
-const isCreate = computed(() => store.drawerMode === 'create');
+const isOpen = computed<boolean>(() => store.drawerMode !== 'closed');
+const isEdit = computed<boolean>(() => store.drawerMode === 'edit');
+const isCreate = computed<boolean>(() => store.drawerMode === 'create');
 
-const confirmDelete = ref(false);
-const validationErrors = ref({});
+const confirmDelete = ref<boolean>(false);
+const validationErrors = ref<ValidationErrors>({});
 
-const form = reactive({
+interface IssueDrawerForm {
+    column_id: number | null;
+    title: string;
+    description: string;
+    type: IssueType;
+    priority: IssuePriority;
+    assignee_id: string;
+}
+
+const form = reactive<IssueDrawerForm>({
     column_id: null,
     title: '',
     description: '',
@@ -23,7 +33,7 @@ const form = reactive({
     assignee_id: '',
 });
 
-const syncFormFromState = () => {
+const syncFormFromState = (): void => {
     confirmDelete.value = false;
     validationErrors.value = {};
 
@@ -36,7 +46,7 @@ const syncFormFromState = () => {
         form.priority = issue.priority;
         form.assignee_id = issue.assignee_id ? String(issue.assignee_id) : '';
     } else if (store.drawerMode === 'create') {
-        form.column_id = store.createDefaultColumnId || store.columns[0]?.id || null;
+        form.column_id = store.createDefaultColumnId ?? store.columns[0]?.id ?? null;
         form.title = '';
         form.description = '';
         form.type = 'feature';
@@ -46,7 +56,7 @@ const syncFormFromState = () => {
 };
 
 watch(
-    () => [store.drawerMode, store.selectedIssueId, store.createDefaultColumnId],
+    () => [store.drawerMode, store.selectedIssueId, store.createDefaultColumnId] as const,
     () => {
         if (isOpen.value) {
             syncFormFromState();
@@ -55,7 +65,7 @@ watch(
     { immediate: true }
 );
 
-const handleSubmit = async () => {
+const handleSubmit = async (): Promise<void> => {
     validationErrors.value = {};
 
     if (!form.title.trim() || form.title.trim().length < 3) {
@@ -63,7 +73,7 @@ const handleSubmit = async () => {
         return;
     }
 
-    const payload = {
+    const payload: IssueFormPayload = {
         column_id: Number(form.column_id),
         title: form.title.trim(),
         description: form.description.trim(),
@@ -72,22 +82,23 @@ const handleSubmit = async () => {
         assignee_id: form.assignee_id ? Number(form.assignee_id) : null,
     };
 
-    const res = isEdit.value
-        ? await store.updateIssue(store.selectedIssueId, payload)
-        : await store.createIssue(payload);
+    const res =
+        isEdit.value && store.selectedIssueId !== null
+            ? await store.updateIssue(store.selectedIssueId, payload)
+            : await store.createIssue(payload);
 
     if (!res.ok && res.errors) {
         validationErrors.value = res.errors;
     }
 };
 
-const handleDelete = async () => {
-    if (!store.selectedIssueId) return;
+const handleDelete = async (): Promise<void> => {
+    if (store.selectedIssueId === null) return;
     await store.deleteIssue(store.selectedIssueId);
     confirmDelete.value = false;
 };
 
-const onKeyDown = (e) => {
+const onKeyDown = (e: KeyboardEvent): void => {
     if (e.key === 'Escape' && isOpen.value) {
         store.closeDrawer();
     }

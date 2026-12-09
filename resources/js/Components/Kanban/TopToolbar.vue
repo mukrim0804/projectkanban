@@ -1,13 +1,14 @@
-﻿<script setup>
+﻿<script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
 import { AlertTriangle, ArrowUpRight, Globe, Layers, Plus, RotateCcw } from 'lucide-vue-next';
 import { useKanbanStore } from '@/stores/useKanbanStore';
 import { useI18n } from '@/i18n';
+import type { SharedPageProps } from '@/types/kanban';
 
 const store = useKanbanStore();
-const page = usePage();
+const page = usePage<SharedPageProps>();
 const { locale, t, toggleLocale } = useI18n();
-const portfolioUrl = page.props.portfolioUrl || 'https://mukrim.my.id';
+const portfolioUrl: string = page.props.portfolioUrl || 'https://mukrim.my.id';
 </script>
 
 <template>

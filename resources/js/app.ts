@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { createApp, h } from 'vue';
+import type { DefineComponent } from 'vue';
 import { createInertiaApp } from '@inertiajs/vue3';
 import { createPinia } from 'pinia';
 import { initLocale, t } from '@/i18n';
@@ -10,23 +11,27 @@ axios.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest';
 axios.defaults.headers.common['Accept'] = 'application/json';
 axios.defaults.withCredentials = true;
 
-const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+const csrfMeta = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]');
 if (csrfMeta?.content) {
     axios.defaults.headers.common['X-CSRF-TOKEN'] = csrfMeta.content;
 }
 
 window.axios = axios;
 
-const pages = import.meta.glob('./Pages/**/*.vue', { eager: true });
+interface PageModule {
+    default: DefineComponent;
+}
+
+const pages = import.meta.glob<PageModule>('./Pages/**/*.vue', { eager: true });
 
 createInertiaApp({
-    title: (title) => (title ? `${title} · ${t('app.shortTitle')}` : t('app.title')),
-    resolve: (name) => {
+    title: (title: string) => (title ? `${title} · ${t('app.shortTitle')}` : t('app.title')),
+    resolve: (name: string) => {
         const page = pages[`./Pages/${name}.vue`];
         if (!page) {
             throw new Error(`Inertia page not found: ./Pages/${name}.vue`);
         }
-        return page;
+        return page.default;
     },
     setup({ el, App, props, plugin }) {
         initLocale(props.initialPage?.props?.locale);
