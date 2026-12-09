@@ -1,0 +1,134 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - 'feat/**'
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-postgres:
+    name: Backend & PostgreSQL 16
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: kanban_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d kanban_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: kanban_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres_ci_password
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql, mbstring, bcmath, xml, curl, dom
+          tools: composer:v2
+          coverage: none
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare environment & app key
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+
+      - name: Verify PostgreSQL 16 connection
+        run: |
+          php -r '
+            $pdo = new PDO("pgsql:host=127.0.0.1;port=5432;dbname=kanban_test", "postgres", "postgres_ci_password");
+            echo "Connected to: " . $pdo->query("SELECT version()")->fetchColumn() . PHP_EOL;
+          '
+
+      - name: Migrate & seed PostgreSQL 16
+        run: |
+          php artisan migrate --force --no-interaction
+          php artisan db:seed --force --no-interaction
+
+      - name: Run EXPLAIN (ANALYZE, BUFFERS) on core Kanban board query
+        run: php artisan kanban:explain-board --sandbox=CI-EXPLAIN --seed-noise=200
+
+      - name: Run PHPUnit test suite against PostgreSQL 16
+        run: php artisan test --colors=always
+
+  frontend-typecheck-build:
+    name: Frontend TypeScript & Vite Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck (vue-tsc --noEmit)
+        run: npm run typecheck
+
+      - name: Build production Vite assets
+        run: npm run build
+
+  docker-build:
+    name: Multi-Stage Docker Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build production app image (multi-stage)
+        run: docker build --target app -t projectkanban:ci .
+
+      - name: Smoke-test non-root runtime, extensions, assets & PHP-FPM config
+        run: |
+          docker run --rm --entrypoint sh projectkanban:ci -c '
+            set -e
+            id
+            test "$(id -u)" = "1000"
+            php -v
+            php -m | grep -q "pdo_pgsql"
+            php -m | grep -q "pdo_mysql"
+            php -m | grep -q "mbstring"
+            php -m | grep -q "bcmath"
+            php -m | grep -q "intl"
+            php -m | grep -q "Zend OPcache"
+            test -f /var/www/html/public/build/manifest.json
+            php-fpm -t
+          '
