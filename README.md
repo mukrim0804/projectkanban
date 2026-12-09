@@ -1,77 +1,92 @@
-# Engineering Kanban Workbench — Laravel 13 + Inertia.js + Vue 3 + Pinia
+# Engineering Kanban Workbench
 
-Live Demo Portofolio standalone untuk **`kanban.mukrim.my.id`** yang mendemonstrasikan arsitektur interaktif **Zero-Spinner Inertia Hydration → Pinia Optimistic UI → Laravel Fractional Indexing** dalam pola **Zero-Auth Sandbox** yang ramah *shared hosting* cPanel murah (tanpa Node.js/SSR di server).
+[![CI](https://github.com/mukrim0804/projectkanban/actions/workflows/ci.yml/badge.svg)](https://github.com/mukrim0804/projectkanban/actions/workflows/ci.yml)
+
+**Live Zero-Auth Demo:** [https://kanban.mukrim.my.id/?lang=en](https://kanban.mukrim.my.id/?lang=en)
+
+A full-stack Kanban workbench built with **Laravel 13, Inertia.js, Vue 3, TypeScript, and Pinia** that solves three practical frontend/backend synchronization challenges: eliminating initial loading spinners via server-hydrated Inertia props, providing instant drag-and-drop with automatic snapshot rollback on API failure, and maintaining arbitrary card ordering with O(1) single-row database updates using `DECIMAL(20, 10)` fractional indexing.
 
 ---
 
-## Arsitektur Hybrid Inertia + Pinia
+## Architecture Overview
 
 ```mermaid
 flowchart LR
-    A["GET / (Initial Load)"] --> B["Laravel BoardController@index"]
-    B -->|"Inertia Props (initialColumns, members)"| C["Kanban/Index.vue"]
+    A["GET / (Initial Load)"] --> B["BoardController@index"]
+    B -->|"Inertia Props (initialColumns, members)"| C["Kanban/Index.vue (TypeScript)"]
     C -->|"hydrate(props) · 0 extra fetch"| D["Pinia useKanbanStore"]
-    D -->|"Drag Card (0ms Optimistic UI)"| E["Snapshot + Instant DOM Update"]
-    E -->|"Background PATCH /kanban/issues/{id}/move"| F["MoveIssueController + IssuePositionService"]
-    F -->|"200 OK (1 UPDATE / Auto-Rebalance)"| G["Commit Position + Telemetry SYNCED"]
-    F -->|"500 / 422 (Simulate API Failure)"| H["Restore Deep Snapshot + Telemetry ROLLBACK"]
+    D -->|"Drag Card (Optimistic UI)"| E["Deep Snapshot + Instant DOM Update"]
+    E -->|"PATCH /kanban/issues/{id}/move"| F["MoveIssueController + IssuePositionService"]
+    F -->|"200 OK (1 UPDATE or TX Rebalance)"| G["Commit Authoritative Position + Telemetry"]
+    F -->|"500 / 422 (Simulate API Failure)"| H["Restore Deep Snapshot + Rollback Toast"]
 ```
 
 ---
 
-## Fitur & Bukti Teknis Utama
+## Technical Highlights
 
-1. **Zero-Spinner Initial Hydration (Inertia.js)**
-   - Data awal 4 kolom (`Backlog`, `In Progress`, `Review`, `Done`), 5 dummy engineers, dan 10 tiket (`DEV-101` s/d `DEV-110`) langsung masuk melalui Inertia props pada respons HTML pertama (`0 extra fetch`).
-2. **Pinia Optimistic UI + Automatic Rollback**
-   - Sebelum `vuedraggable` memutasi array, Pinia menyimpan *deep snapshot*. Perpindahan kartu terjadi seketika (**0 ms**), sementara `Axios` menyinkronkan ke Laravel di latar belakang.
-   - Aktifkan sakelar **Simulate API Failure** untuk memaksa server mengembalikan **HTTP 500** sungguhan dan menyaksikan kartu melenting kembali ke posisi awal disertai animasi & notifikasi rollback.
-3. **Laravel Fractional Indexing (`DECIMAL(20, 10)`) + Auto-Rebalancing**
-   - Dikelola di `app/Services/IssuePositionService.php` dengan `Brick\Math\BigDecimal` (presisi 10 desimal tanpa ketergantungan ekstensi `bcmath`).
-   - Menyisipkan kartu di antara posisi `1000` dan `2000` cukup mengeksekusi **1 query `UPDATE`** menjadi `1500.0000000000`.
-   - Jika jarak posisi menyempit di bawah `< 0.00001`, kolom target otomatis dirapikan ulang (`1000, 2000, 3000, ...`) dalam satu `DB::transaction()`.
-4. **Filter & Pencarian Reaktif (Pinia Getters — 0 ms)**
-   - Menyaring berdasarkan kata kunci, tipe (`Feature`, `Bug`, `Refactor`), prioritas (`Urgent`, `High`, `Medium`, `Low`), dan assignee langsung di klien.
-5. **Slide-Over Detail Drawer, Quick Create & Mobile-Ready**
-   - Klik kartu untuk mengedit detail, memindah status kolom, atau menghapus tiket tanpa reload. Responsif penuh di mobile dengan *Quick Column Tabs* & *horizontal snap-scroll*.
-6. **Zero-Auth Sandbox & Anti-Spam**
-   - Isolasi per pengunjung menggunakan `sandbox_token` dari sesi Laravel, dilengkapi tombol **Reset Demo** (cooldown anti-spam), IP rate limiter, batas kuota tiket, serta perintah `php artisan kanban:prune-sandboxes`.
+- **Zero-Spinner Initial Hydration (Inertia.js):** Initial columns, team members, and seeded sprint issues (`DEV-101`–`DEV-110`) are delivered directly in the initial HTML Inertia payload without a secondary client-side boot fetch.
+- **Optimistic UI & Automatic Rollback (Pinia):** Before `vuedraggable` mutates column arrays, the store captures a deep snapshot. Toggling **Simulate API Failure** forces real HTTP `500` responses from Laravel so reviewers can observe immediate state restoration and telemetry logging.
+- **Fractional Indexing & Transactional Auto-Rebalancing:** Managed in [`app/Services/IssuePositionService.php`](app/Services/IssuePositionService.php) using `Brick\Math\BigDecimal` at 10-decimal precision (`DECIMAL(20, 10)`). Inserting a card between two neighbors executes a single `UPDATE` query; if the gap narrows below `0.00001`, the target column is rebalanced (`1000, 2000, 3000, ...`) inside a single `DB::transaction()` using `lockForUpdate()`.
+- **Strict TypeScript Frontend:** The Vue 3 SFCs, Pinia store, Inertia entry point, and i18n modules are strictly typed (`"strict": true`) and verified in CI with `vue-tsc --noEmit`.
+- **PostgreSQL 16 & MySQL 8 / SQLite Compatibility:** Migrations, composite indexes (`(sandbox_token, column_id, position)`), and aggregate sandbox pruning queries are tested against real PostgreSQL 16 in CI, alongside `php artisan kanban:explain-board` for inspecting `EXPLAIN (ANALYZE, BUFFERS)` query plans.
+- **Cross-Subdomain Bilingual Sync (EN / ID):** Supports `?lang=en|id`, `/lang/{locale}`, session storage, and an unencrypted shared cookie (`mukrim_lang`) scoped to the root domain when hosted on subdomains.
+- **Zero-Auth Isolated Sandbox & Abuse Protection:** Each visitor receives an isolated `sandbox_token` with IP-scoped rate limiters, per-sandbox issue quotas, reset cooldown (`429`), and `php artisan kanban:prune-sandboxes`.
+- **Multi-Stage Non-Root Docker & Static Hosting Compatibility:** Runs in containers via a 3-stage `Dockerfile` (`composer:2` → `node:22-alpine` → non-root `php:8.3-fpm-alpine` UID `1000`) with Nginx 1.27 and PostgreSQL 16, while still compiling static Vite assets (`public/build/`) for PHP-only shared hosting without Node.js/SSR.
 
 ---
 
-## Menjalankan Secara Lokal
+## Quick Start with Docker (PostgreSQL 16)
+
+Run the full stack (PHP 8.3-FPM + Nginx + PostgreSQL 16) with a single command:
+
+```bash
+cp .env.docker.example .env && docker compose up --build
+```
+
+The app will be available at **http://localhost:8080** (migrations and metadata seeding run automatically on startup).
+
+To run with the optional **MySQL 8.4** service profile instead, update `DB_CONNECTION=mysql`, `DB_HOST=mysql`, and `DB_PORT=3306` in `.env`, then run:
+
+```bash
+docker compose --profile mysql up --build
+```
+
+---
+
+## Local Development (Without Docker)
 
 ```bash
 composer install
-npm install
+npm ci
+cp .env.example .env
+php artisan key:generate
 php artisan migrate
+php artisan db:seed
 npm run dev
 php artisan serve
 ```
 
-Untuk verifikasi automated tests:
+### Verification Commands
 
 ```bash
+# TypeScript strict type-checking (Vue SFCs + Pinia + i18n)
+npm run typecheck
+
+# Production frontend bundle (Vite 8 + Tailwind CSS v4)
+npm run build
+
+# PHPUnit feature & unit test suite
 php artisan test
+
+# Inspect query plan for the core board hydration query
+php artisan kanban:explain-board --seed-noise=200
 ```
-
----
-
-## Deployment Ramah Shared Hosting cPanel (Tanpa Node.js / Tanpa SSR)
-
-1. Jalankan build statis di komputer lokal (pastikan `public/hot` **tidak** ada):
-   ```bash
-   npm run build
-   ```
-2. Hasil kompilasi Vue 3 + Pinia + Tailwind CSS berada di `public/build/` (`manifest.json` + file `.js`/`.css` statis).
-3. Pisahkan aplikasi ke direktori server (mis. `/home/<user>/demo_kanban`) dan salin isi `public/` ke document root subdomain `kanban.mukrim.my.id`.
-4. Sesuaikan `.env` produksi (`APP_ENV=production`, `APP_DEBUG=false`, kredensial MySQL, `SESSION_DRIVER=file`, `CACHE_STORE=file`), lalu jalankan migrasi & cache.
 
 ---
 
 ## Tech Stack
 
-- **Backend:** Laravel 13, PHP 8.3, `inertiajs/inertia-laravel`, `brick/math`, MySQL / SQLite
-- **Frontend:** Vue 3 (Composition API `<script setup>`), `@inertiajs/vue3`, Pinia, Tailwind CSS v4, `vuedraggable`, Lucide Icons
-- **Build Tool (Lokal):** Vite 8 (`npm run build` → static `public/build/`)
-- **Testing:** PHPUnit 12 Feature Tests
+- **Backend:** PHP 8.3, Laravel 13, `inertiajs/inertia-laravel`, `brick/math`, PostgreSQL 16 / MySQL 8 / SQLite
+- **Frontend:** Vue 3 (`<script setup lang="ts">`), TypeScript (`strict: true`), `@inertiajs/vue3`, Pinia, Tailwind CSS v4, `vuedraggable`, Lucide Icons
+- **Infrastructure & Quality:** Multi-stage Docker (non-root PHP-FPM + Nginx), Vite 8, `vue-tsc`, PHPUnit 12, GitHub Actions CI
