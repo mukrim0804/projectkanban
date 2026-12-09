@@ -78,16 +78,27 @@ jobs:
 
       - name: Run EXPLAIN (ANALYZE, BUFFERS) on core Kanban board query
         run: |
+          php artisan kanban:explain-board --sandbox=CI-EXPLAIN --seed-noise=200 | tee /tmp/explain.txt
           {
             echo "### PostgreSQL 16 EXPLAIN (ANALYZE, BUFFERS) — Core Kanban Board Query"
             echo '```text'
-            php artisan kanban:explain-board --sandbox=CI-EXPLAIN --seed-noise=200 | tee /tmp/explain.txt
+            cat /tmp/explain.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          cat /tmp/explain.txt
+          PLAN_ONE_LINE=$(tr '\n' '|' < /tmp/explain.txt)
+          echo "::notice title=PostgreSQL 16 EXPLAIN ANALYZE::${PLAN_ONE_LINE}"
 
       - name: Run PHPUnit test suite against PostgreSQL 16
-        run: php artisan test --colors=always
+        run: |
+          set +e
+          php artisan test --colors=never > /tmp/phpunit.log 2>&1
+          EXIT_CODE=$?
+          cat /tmp/phpunit.log
+          if [ "$EXIT_CODE" -ne 0 ]; then
+            ERR_SUMMARY=$(tail -n 60 /tmp/phpunit.log | tr '\n' '|')
+            echo "::error title=PHPUnit PostgreSQL 16 Failure::${ERR_SUMMARY}"
+            exit "$EXIT_CODE"
+          fi
 
   frontend-typecheck-build:
     name: Frontend TypeScript & Vite Build
