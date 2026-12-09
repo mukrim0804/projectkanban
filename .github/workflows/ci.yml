@@ -77,7 +77,14 @@ jobs:
           php artisan db:seed --force --no-interaction
 
       - name: Run EXPLAIN (ANALYZE, BUFFERS) on core Kanban board query
-        run: php artisan kanban:explain-board --sandbox=CI-EXPLAIN --seed-noise=200
+        run: |
+          {
+            echo "### PostgreSQL 16 EXPLAIN (ANALYZE, BUFFERS) — Core Kanban Board Query"
+            echo '```text'
+            php artisan kanban:explain-board --sandbox=CI-EXPLAIN --seed-noise=200 | tee /tmp/explain.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/explain.txt
 
       - name: Run PHPUnit test suite against PostgreSQL 16
         run: php artisan test --colors=always
