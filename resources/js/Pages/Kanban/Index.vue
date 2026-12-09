@@ -1,9 +1,10 @@
-<script setup>
+<script setup lang="ts">
 import { Head, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import { useKanbanStore } from '@/stores/useKanbanStore';
 import { initLocale, useI18n } from '@/i18n';
+import type { BoardPageProps, SharedPageProps } from '@/types/kanban';
 import TopToolbar from '@/Components/Kanban/TopToolbar.vue';
 import GuideBanner from '@/Components/Kanban/GuideBanner.vue';
 import FilterBar from '@/Components/Kanban/FilterBar.vue';
@@ -13,7 +14,7 @@ import TelemetryBar from '@/Components/Kanban/TelemetryBar.vue';
 import ToastStack from '@/Components/Kanban/ToastStack.vue';
 
 const { locale, t, columnName } = useI18n();
-const page = usePage();
+const page = usePage<SharedPageProps>();
 
 watch(
     () => page.props.locale,
@@ -34,23 +35,8 @@ watch(
     { immediate: true }
 );
 
-const props = defineProps({
-    initialColumns: {
-        type: Array,
-        required: true,
-    },
-    members: {
-        type: Array,
-        required: true,
-    },
-    sandbox: {
-        type: Object,
-        required: true,
-    },
-    initialTelemetry: {
-        type: Object,
-        default: null,
-    },
+const props = withDefaults(defineProps<BoardPageProps>(), {
+    initialTelemetry: null,
 });
 
 // Zero-Spinner Inertia Hydration -> Pinia Store (0 extra HTTP fetch!)
@@ -63,44 +49,46 @@ store.hydrate({
 });
 
 // Mobile Quick Column Switcher & Discrete 1-Column Edge Stepper during Touch Drag
-const boardContainer = ref(null);
-const activeMobileSlug = ref(props.initialColumns[0]?.slug || 'backlog');
-const edgeDirection = ref(null); // 'left' | 'right' | null
-const edgeArmed = ref(true); // Must return finger toward center to re-arm next 1-column step
-const canScrollLeft = ref(false);
-const canScrollRight = ref(true);
+type EdgeDirection = 'left' | 'right' | null;
 
-let edgeDwellTimer = null;
-let pendingEdgeDir = null;
-let stepFlashTimer = null;
-const isStepping = ref(false);
+const boardContainer = ref<HTMLDivElement | null>(null);
+const activeMobileSlug = ref<string>(props.initialColumns[0]?.slug || 'backlog');
+const edgeDirection = ref<EdgeDirection>(null);
+const edgeArmed = ref<boolean>(true); // Must return finger toward center to re-arm next 1-column step
+const canScrollLeft = ref<boolean>(false);
+const canScrollRight = ref<boolean>(true);
 
-const activeColumnIndex = computed(() =>
+let edgeDwellTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingEdgeDir: EdgeDirection = null;
+let stepFlashTimer: ReturnType<typeof setTimeout> | null = null;
+const isStepping = ref<boolean>(false);
+
+const activeColumnIndex = computed<number>(() =>
     store.columns.findIndex((c) => c.slug === activeMobileSlug.value)
 );
 
-const leftColumnName = computed(() =>
+const leftColumnName = computed<string>(() =>
     activeColumnIndex.value > 0 ? columnName(store.columns[activeColumnIndex.value - 1]) : ''
 );
 
-const rightColumnName = computed(() =>
+const rightColumnName = computed<string>(() =>
     activeColumnIndex.value >= 0 && activeColumnIndex.value < store.columns.length - 1
         ? columnName(store.columns[activeColumnIndex.value + 1])
         : ''
 );
 
-const updateScrollBounds = () => {
+const updateScrollBounds = (): void => {
     const idx = activeColumnIndex.value;
     canScrollLeft.value = idx > 0;
     canScrollRight.value = idx >= 0 && idx < store.columns.length - 1;
 };
 
-const scrollToColumn = (slug) => {
+const scrollToColumn = (slug: string): void => {
     activeMobileSlug.value = slug;
     updateScrollBounds();
     const container = boardContainer.value;
     if (!container) return;
-    const target = container.querySelector(`[data-column-slug="${slug}"]`);
+    const target = container.querySelector<HTMLElement>(`[data-column-slug="${slug}"]`);
     if (!target) return;
 
     const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
@@ -112,7 +100,7 @@ const scrollToColumn = (slug) => {
     });
 };
 
-const onBoardScroll = () => {
+const onBoardScroll = (): void => {
     // Do not fight programmatic 1-column step animation
     if (isStepping.value) return;
     if (!boardContainer.value || window.innerWidth >= 1024) return;
@@ -122,20 +110,20 @@ const onBoardScroll = () => {
     let closestSlug = activeMobileSlug.value;
     let closestDist = Infinity;
 
-    const nodes = boardContainer.value.querySelectorAll('[data-column-slug]');
+    const nodes = boardContainer.value.querySelectorAll<HTMLElement>('[data-column-slug]');
     nodes.forEach((node) => {
         const rect = node.getBoundingClientRect();
         const dist = Math.abs(rect.left + rect.width / 2 - center);
         if (dist < closestDist) {
             closestDist = dist;
-            closestSlug = node.getAttribute('data-column-slug');
+            closestSlug = node.getAttribute('data-column-slug') ?? closestSlug;
         }
     });
     activeMobileSlug.value = closestSlug;
     updateScrollBounds();
 };
 
-const clearEdgeDwell = () => {
+const clearEdgeDwell = (): void => {
     if (edgeDwellTimer) {
         clearTimeout(edgeDwellTimer);
         edgeDwellTimer = null;
@@ -143,7 +131,7 @@ const clearEdgeDwell = () => {
     pendingEdgeDir = null;
 };
 
-const executeSingleColumnStep = (direction) => {
+const executeSingleColumnStep = (direction: 'left' | 'right'): void => {
     const currentIdx = activeColumnIndex.value;
     if (currentIdx === -1) return;
 
@@ -154,6 +142,9 @@ const executeSingleColumnStep = (direction) => {
 
     if (targetIdx === currentIdx) return;
 
+    const targetCol = store.columns[targetIdx];
+    if (!targetCol) return;
+
     // Lock edge immediately so holding at the edge moves EXACTLY 1 column
     edgeArmed.value = false;
     edgeDirection.value = direction;
@@ -163,7 +154,7 @@ const executeSingleColumnStep = (direction) => {
         navigator.vibrate(18);
     }
 
-    scrollToColumn(store.columns[targetIdx].slug);
+    scrollToColumn(targetCol.slug);
 
     if (stepFlashTimer) clearTimeout(stepFlashTimer);
     stepFlashTimer = setTimeout(() => {
@@ -172,13 +163,13 @@ const executeSingleColumnStep = (direction) => {
     }, 360);
 };
 
-const handlePointerMove = (evt) => {
+const handlePointerMove = (evt: TouchEvent | PointerEvent | MouseEvent): void => {
     if (!store.isDragging || window.innerWidth >= 1024) return;
 
-    let clientX = null;
-    if (evt.touches && evt.touches.length > 0) {
-        clientX = evt.touches[0].clientX;
-    } else if (typeof evt.clientX === 'number') {
+    let clientX: number | null = null;
+    if ('touches' in evt && evt.touches.length > 0) {
+        clientX = evt.touches[0]?.clientX ?? null;
+    } else if ('clientX' in evt && typeof evt.clientX === 'number') {
         clientX = evt.clientX;
     }
 
@@ -230,7 +221,7 @@ const handlePointerMove = (evt) => {
     clearEdgeDwell();
 };
 
-const startEdgeStepper = () => {
+const startEdgeStepper = (): void => {
     updateScrollBounds();
     edgeArmed.value = true;
     edgeDirection.value = null;
@@ -241,7 +232,7 @@ const startEdgeStepper = () => {
     window.addEventListener('mousemove', handlePointerMove, { passive: true });
 };
 
-const stopEdgeStepper = () => {
+const stopEdgeStepper = (): void => {
     window.removeEventListener('touchmove', handlePointerMove);
     window.removeEventListener('pointermove', handlePointerMove);
     window.removeEventListener('mousemove', handlePointerMove);

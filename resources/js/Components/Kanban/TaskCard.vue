@@ -1,24 +1,25 @@
-﻿<script setup>
+﻿<script setup lang="ts">
 import { computed } from 'vue';
+import type { Component } from 'vue';
 import { AlertCircle, ArrowDown, ArrowUp, GripVertical, Minus } from 'lucide-vue-next';
 import { useKanbanStore } from '@/stores/useKanbanStore';
 import { useI18n } from '@/i18n';
+import type { Issue } from '@/types/kanban';
 
-const props = defineProps({
-    issue: {
-        type: Object,
-        required: true,
-    },
-    dragDisabled: {
-        type: Boolean,
-        default: false,
-    },
-});
+const props = withDefaults(
+    defineProps<{
+        issue: Issue;
+        dragDisabled?: boolean;
+    }>(),
+    {
+        dragDisabled: false,
+    }
+);
 
 const store = useKanbanStore();
 const { t, typeLabel: formatTypeLabel, priorityLabel } = useI18n();
 
-const typeBadgeClass = computed(() => {
+const typeBadgeClass = computed<string>(() => {
     switch (props.issue.type) {
         case 'bug':
             return 'bg-red-100 text-red-800 border-red-200';
@@ -31,9 +32,15 @@ const typeBadgeClass = computed(() => {
     }
 });
 
-const typeLabel = computed(() => formatTypeLabel(props.issue.type));
+const typeLabel = computed<string>(() => formatTypeLabel(props.issue.type));
 
-const priorityMeta = computed(() => {
+interface PriorityDisplayMeta {
+    label: string;
+    cls: string;
+    icon: Component;
+}
+
+const priorityMeta = computed<PriorityDisplayMeta>(() => {
     switch (props.issue.priority) {
         case 'urgent':
             return { label: priorityLabel('urgent'), cls: 'text-red-700 bg-red-50 border-red-200', icon: AlertCircle };
@@ -46,9 +53,9 @@ const priorityMeta = computed(() => {
     }
 });
 
-const isSyncing = computed(() => store.syncingIssueIds.includes(props.issue.id));
-const isRollbackFlash = computed(() => store.rollbackFlashIssueId === props.issue.id);
-const isSyncedFlash = computed(() => store.syncedFlashIssueId === props.issue.id);
+const isSyncing = computed<boolean>(() => store.syncingIssueIds.includes(props.issue.id));
+const isRollbackFlash = computed<boolean>(() => store.rollbackFlashIssueId === props.issue.id);
+const isSyncedFlash = computed<boolean>(() => store.syncedFlashIssueId === props.issue.id);
 </script>
 
 <template>

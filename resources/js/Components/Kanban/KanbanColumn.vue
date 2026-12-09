@@ -1,42 +1,40 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import draggable from 'vuedraggable';
 import { Plus } from 'lucide-vue-next';
 import { useKanbanStore } from '@/stores/useKanbanStore';
 import { useI18n } from '@/i18n';
+import type { Column, DragChangeEvent, FilteredColumn } from '@/types/kanban';
 import TaskCard from './TaskCard.vue';
 
-const props = defineProps({
-    columnId: {
-        type: Number,
-        required: true,
-    },
-});
+const props = defineProps<{
+    columnId: number;
+}>();
 
 const store = useKanbanStore();
 const { t, columnName } = useI18n();
-const isDesktop = ref(typeof window !== 'undefined' ? window.innerWidth >= 1024 : true);
-const syncViewport = () => {
+const isDesktop = ref<boolean>(typeof window !== 'undefined' ? window.innerWidth >= 1024 : true);
+const syncViewport = (): void => {
     isDesktop.value = window.innerWidth >= 1024;
 };
 onMounted(() => window.addEventListener('resize', syncViewport));
 onBeforeUnmount(() => window.removeEventListener('resize', syncViewport));
 
-const column = computed(() => store.columns.find((c) => c.id === props.columnId));
+const column = computed<Column | undefined>(() => store.columns.find((c) => c.id === props.columnId));
 
-const filteredColumn = computed(() =>
+const filteredColumn = computed<FilteredColumn | undefined>(() =>
     store.filteredColumns.find((c) => c.id === props.columnId)
 );
 
-const displayedCount = computed(() =>
+const displayedCount = computed<number>(() =>
     store.isFilterActive
         ? filteredColumn.value?.filteredIssues?.length ?? 0
         : column.value?.issues?.length ?? 0
 );
 
-const totalColumnCount = computed(() => column.value?.issues?.length ?? 0);
+const totalColumnCount = computed<number>(() => column.value?.issues?.length ?? 0);
 
-const columnAccentDot = computed(() => {
+const columnAccentDot = computed<string>(() => {
     switch (column.value?.slug) {
         case 'backlog':
             return 'bg-slate-400';
@@ -51,17 +49,17 @@ const columnAccentDot = computed(() => {
     }
 });
 
-const onDragStart = () => {
+const onDragStart = (): void => {
     store.capturePreDragSnapshot();
 };
 
-const onDragEnd = () => {
+const onDragEnd = (): void => {
     store.finishDragging();
 };
 
-const onDragChange = (evt) => {
+const onDragChange = (evt: DragChangeEvent): void => {
     if (evt.added || evt.moved) {
-        store.commitDragMove(props.columnId, evt);
+        void store.commitDragMove(props.columnId, evt);
     }
 };
 </script>

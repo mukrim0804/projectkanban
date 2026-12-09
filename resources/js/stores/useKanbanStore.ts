@@ -1,16 +1,75 @@
 import axios from 'axios';
+import type { AxiosError } from 'axios';
 import { defineStore } from 'pinia';
 import { columnName, t } from '@/i18n';
+import type {
+    ApiErrorPayload,
+    BoardPageProps,
+    Column,
+    CreateIssueResponse,
+    DeleteIssueResponse,
+    DragChangeEvent,
+    DrawerMode,
+    FilteredColumn,
+    Issue,
+    IssueFormPayload,
+    IssueMutationResult,
+    KanbanFilters,
+    Member,
+    MoveIssueResponse,
+    ResetDemoResponse,
+    SandboxConfig,
+    TelemetryEvent,
+    TelemetryEventInput,
+    ToastInput,
+    ToastItem,
+    UpdateIssueResponse,
+} from '@/types/kanban';
 
-const deepClone = (value) => JSON.parse(JSON.stringify(value));
+const deepClone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
-const formatTime = () => {
+const formatTime = (): string => {
     const now = new Date();
     return now.toTimeString().slice(0, 8);
 };
 
+const extractAxiosError = (error: unknown): { statusCode: number; payload?: ApiErrorPayload } => {
+    if (axios.isAxiosError<ApiErrorPayload>(error)) {
+        const axiosErr = error as AxiosError<ApiErrorPayload>;
+        return {
+            statusCode: axiosErr.response?.status ?? 500,
+            payload: axiosErr.response?.data,
+        };
+    }
+
+    return { statusCode: 500 };
+};
+
+interface KanbanState {
+    columns: Column[];
+    members: Member[];
+    sandbox: SandboxConfig;
+    hydrated: boolean;
+    filters: KanbanFilters;
+    simulateFailure: boolean;
+    preDragSnapshot: Column[] | null;
+    isDragging: boolean;
+    syncingIssueIds: number[];
+    rollbackFlashIssueId: number | null;
+    syncedFlashIssueId: number | null;
+    isResetting: boolean;
+    isSubmittingForm: boolean;
+    drawerMode: DrawerMode;
+    selectedIssueId: number | null;
+    createDefaultColumnId: number | null;
+    showGuideBanner: boolean;
+    telemetryExpanded: boolean;
+    telemetryLogs: TelemetryEvent[];
+    toasts: ToastItem[];
+}
+
 export const useKanbanStore = defineStore('kanban', {
-    state: () => ({
+    state: (): KanbanState => ({
         columns: [],
         members: [],
         sandbox: {
@@ -58,7 +117,7 @@ export const useKanbanStore = defineStore('kanban', {
     }),
 
     getters: {
-        isFilterActive(state) {
+        isFilterActive(state): boolean {
             return (
                 state.filters.search.trim() !== '' ||
                 state.filters.type !== 'all' ||
@@ -67,11 +126,11 @@ export const useKanbanStore = defineStore('kanban', {
             );
         },
 
-        totalIssuesCount(state) {
+        totalIssuesCount(state): number {
             return state.columns.reduce((sum, col) => sum + col.issues.length, 0);
         },
 
-        filteredColumns(state) {
+        filteredColumns(state): FilteredColumn[] {
             const keyword = state.filters.search.trim().toLowerCase();
             const typeFilter = state.filters.type;
             const priorityFilter = state.filters.priority;
@@ -108,11 +167,11 @@ export const useKanbanStore = defineStore('kanban', {
             });
         },
 
-        filteredIssuesCount() {
+        filteredIssuesCount(): number {
             return this.filteredColumns.reduce((sum, col) => sum + col.filteredIssues.length, 0);
         },
 
-        selectedIssue(state) {
+        selectedIssue(state): Issue | null {
             if (!state.selectedIssueId) return null;
             for (const col of state.columns) {
                 const found = col.issues.find((i) => i.id === state.selectedIssueId);
@@ -121,12 +180,12 @@ export const useKanbanStore = defineStore('kanban', {
             return null;
         },
 
-        latestTelemetry(state) {
-            return state.telemetryLogs[0] || null;
+        latestTelemetry(state): TelemetryEvent | null {
+            return state.telemetryLogs[0] ?? null;
         },
 
-        memberMap(state) {
-            const map = {};
+        memberMap(state): Record<number, Member> {
+            const map: Record<number, Member> = {};
             for (const m of state.members) {
                 map[m.id] = m;
             }
@@ -138,7 +197,7 @@ export const useKanbanStore = defineStore('kanban', {
         /**
          * Inertia Hydration: directly hydrate Pinia from server-rendered Inertia props (0 extra fetch).
          */
-        hydrate({ initialColumns, members, sandbox, initialTelemetry }) {
+        hydrate({ initialColumns, members, sandbox, initialTelemetry }: BoardPageProps): void {
             this.columns = deepClone(initialColumns || []);
             this.members = deepClone(members || []);
             if (sandbox) {
@@ -170,7 +229,7 @@ export const useKanbanStore = defineStore('kanban', {
             }
         },
 
-        pushTelemetry(entry) {
+        pushTelemetry(entry: TelemetryEventInput): void {
             this.telemetryLogs.unshift({
                 id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
                 time: formatTime(),
@@ -181,7 +240,7 @@ export const useKanbanStore = defineStore('kanban', {
             }
         },
 
-        addToast({ type = 'info', title, message, duration = 4200 }) {
+        addToast({ type = 'info', title, message, duration = 4200 }: ToastInput): void {
             const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
             this.toasts.push({ id, type, title, message });
             if (this.toasts.length > 4) {
@@ -194,18 +253,18 @@ export const useKanbanStore = defineStore('kanban', {
             }
         },
 
-        dismissToast(id) {
-            this.toasts = this.toasts.filter((t) => t.id !== id);
+        dismissToast(id: string): void {
+            this.toasts = this.toasts.filter((toast) => toast.id !== id);
         },
 
-        clearFilters() {
+        clearFilters(): void {
             this.filters.search = '';
             this.filters.type = 'all';
             this.filters.priority = 'all';
             this.filters.assigneeId = 'all';
         },
 
-        toggleSimulateFailure() {
+        toggleSimulateFailure(): void {
             this.simulateFailure = !this.simulateFailure;
             if (this.simulateFailure) {
                 this.addToast({
@@ -235,18 +294,18 @@ export const useKanbanStore = defineStore('kanban', {
             }
         },
 
-        openEditDrawer(issueId) {
+        openEditDrawer(issueId: number): void {
             this.selectedIssueId = issueId;
             this.drawerMode = 'edit';
         },
 
-        openCreateDrawer(columnId = null) {
+        openCreateDrawer(columnId: number | null = null): void {
             this.selectedIssueId = null;
-            this.createDefaultColumnId = columnId || this.columns[0]?.id || null;
+            this.createDefaultColumnId = columnId ?? this.columns[0]?.id ?? null;
             this.drawerMode = 'create';
         },
 
-        closeDrawer() {
+        closeDrawer(): void {
             this.drawerMode = 'closed';
             this.selectedIssueId = null;
         },
@@ -254,16 +313,16 @@ export const useKanbanStore = defineStore('kanban', {
         /**
          * Capture a deep snapshot immediately when drag starts, BEFORE vuedraggable mutates arrays.
          */
-        capturePreDragSnapshot() {
+        capturePreDragSnapshot(): void {
             this.isDragging = true;
             this.preDragSnapshot = deepClone(this.columns);
         },
 
-        finishDragging() {
+        finishDragging(): void {
             this.isDragging = false;
         },
 
-        triggerRollbackFlash(issueId) {
+        triggerRollbackFlash(issueId: number): void {
             this.rollbackFlashIssueId = issueId;
             setTimeout(() => {
                 if (this.rollbackFlashIssueId === issueId) {
@@ -272,7 +331,7 @@ export const useKanbanStore = defineStore('kanban', {
             }, 1400);
         },
 
-        triggerSyncedFlash(issueId) {
+        triggerSyncedFlash(issueId: number): void {
             this.syncedFlashIssueId = issueId;
             setTimeout(() => {
                 if (this.syncedFlashIssueId === issueId) {
@@ -285,8 +344,8 @@ export const useKanbanStore = defineStore('kanban', {
          * Handle drop event from vuedraggable (Optimistic 0ms already reflected in DOM).
          * Synchronizes new fractional position silently via PATCH /kanban/issues/{id}/move.
          */
-        async commitDragMove(targetColumnId, changeEvent) {
-            const payload = changeEvent.added || changeEvent.moved;
+        async commitDragMove(targetColumnId: number, changeEvent: DragChangeEvent): Promise<void> {
+            const payload = changeEvent.added ?? changeEvent.moved;
             if (!payload || !payload.element) {
                 return;
             }
@@ -304,8 +363,8 @@ export const useKanbanStore = defineStore('kanban', {
             // Instant 0ms local field alignment
             movedIssue.column_id = targetColumnId;
 
-            const prevIssue = newIndex > 0 ? targetCol.issues[newIndex - 1] : null;
-            const nextIssue = newIndex < targetCol.issues.length - 1 ? targetCol.issues[newIndex + 1] : null;
+            const prevIssue = newIndex > 0 ? targetCol.issues[newIndex - 1] ?? null : null;
+            const nextIssue = newIndex < targetCol.issues.length - 1 ? targetCol.issues[newIndex + 1] ?? null : null;
 
             // Optimistic local position preview (0ms)
             const prevNum = prevIssue ? parseFloat(prevIssue.position) : null;
@@ -316,7 +375,7 @@ export const useKanbanStore = defineStore('kanban', {
                 movedIssue.position_display = (prevNum + 1000).toFixed(5);
             } else if (prevNum === null && nextNum !== null) {
                 movedIssue.position_display = (nextNum / 2).toFixed(5);
-            } else {
+            } else if (prevNum !== null && nextNum !== null) {
                 movedIssue.position_display = ((prevNum + nextNum) / 2).toFixed(5);
             }
 
@@ -324,7 +383,7 @@ export const useKanbanStore = defineStore('kanban', {
             const t0 = performance.now();
 
             try {
-                const { data } = await axios.patch(`/kanban/issues/${movedIssue.id}/move`, {
+                const { data } = await axios.patch<MoveIssueResponse>(`/kanban/issues/${movedIssue.id}/move`, {
                     target_column_id: targetColumnId,
                     prev_position: prevIssue ? prevIssue.position : null,
                     next_position: nextIssue ? nextIssue.position : null,
@@ -347,9 +406,10 @@ export const useKanbanStore = defineStore('kanban', {
                     const col = this.columns.find((c) => c.id === targetColumnId);
                     if (col) {
                         for (const item of col.issues) {
-                            if (map[item.id]) {
-                                item.position = map[item.id];
-                                item.position_display = parseFloat(map[item.id]).toFixed(5);
+                            const updatedPosition = map[String(item.id)];
+                            if (updatedPosition) {
+                                item.position = updatedPosition;
+                                item.position_display = parseFloat(updatedPosition).toFixed(5);
                             }
                         }
                     }
@@ -357,7 +417,7 @@ export const useKanbanStore = defineStore('kanban', {
 
                 this.triggerSyncedFlash(movedIssue.id);
 
-                const posDisplay = data?.meta?.position_display || movedIssue.position_display;
+                const posDisplay = data?.meta?.position_display ?? movedIssue.position_display;
                 const targetColLabel = columnName(targetCol);
                 this.pushTelemetry({
                     status: data?.rebalanced ? 'REBALANCED' : 'SYNCED',
@@ -378,16 +438,16 @@ export const useKanbanStore = defineStore('kanban', {
                         message: t('toast.rebalancedMessage', { column: targetColLabel }),
                     });
                 }
-            } catch (error) {
+            } catch (error: unknown) {
                 // ROLLBACK: Restore exact deep snapshot immediately!
                 this.columns = snapshot;
                 this.triggerRollbackFlash(movedIssue.id);
 
-                const statusCode = error?.response?.status || 500;
+                const { statusCode, payload: errorPayload } = extractAxiosError(error);
                 const serverMsg =
-                    error?.response?.data?.message ||
+                    errorPayload?.message ??
                     t('toast.moveFallbackError', { ticket: movedIssue.ticket_code, code: statusCode });
-                const serverMs = error?.response?.data?.meta?.duration_ms ?? Math.round(performance.now() - t0);
+                const serverMs = errorPayload?.meta?.duration_ms ?? Math.round(performance.now() - t0);
 
                 this.pushTelemetry({
                     status: 'ROLLBACK',
@@ -412,12 +472,12 @@ export const useKanbanStore = defineStore('kanban', {
         /**
          * Create a new issue via POST /kanban/issues.
          */
-        async createIssue(formData) {
+        async createIssue(formData: IssueFormPayload): Promise<IssueMutationResult> {
             this.isSubmittingForm = true;
             const t0 = performance.now();
 
             try {
-                const { data } = await axios.post('/kanban/issues', {
+                const { data } = await axios.post<CreateIssueResponse>('/kanban/issues', {
                     ...formData,
                     simulate_failure: this.simulateFailure,
                 });
@@ -450,11 +510,11 @@ export const useKanbanStore = defineStore('kanban', {
                 });
 
                 return { ok: true, issue };
-            } catch (error) {
-                const statusCode = error?.response?.status || 500;
-                const serverMsg = error?.response?.data?.message || t('toast.createFallbackError');
-                const validationErrors = error?.response?.data?.errors || {};
-                const serverMs = error?.response?.data?.meta?.duration_ms ?? Math.round(performance.now() - t0);
+            } catch (error: unknown) {
+                const { statusCode, payload: errorPayload } = extractAxiosError(error);
+                const serverMsg = errorPayload?.message ?? t('toast.createFallbackError');
+                const validationErrors = errorPayload?.errors ?? {};
+                const serverMs = errorPayload?.meta?.duration_ms ?? Math.round(performance.now() - t0);
 
                 this.pushTelemetry({
                     status: 'ROLLBACK',
@@ -480,27 +540,27 @@ export const useKanbanStore = defineStore('kanban', {
         /**
          * Update issue details from Slide-Over Drawer with Optimistic UI + Rollback.
          */
-        async updateIssue(issueId, formData) {
+        async updateIssue(issueId: number, formData: IssueFormPayload): Promise<IssueMutationResult> {
             const snapshot = deepClone(this.columns);
             this.isSubmittingForm = true;
             const t0 = performance.now();
 
             // Locate & mutate optimistically
-            let sourceCol = null;
+            let sourceCol: Column | null = null;
             let issueIndex = -1;
-            let targetIssue = null;
+            let targetIssue: Issue | null = null;
 
             for (const col of this.columns) {
                 const idx = col.issues.findIndex((i) => i.id === issueId);
                 if (idx !== -1) {
                     sourceCol = col;
                     issueIndex = idx;
-                    targetIssue = col.issues[idx];
+                    targetIssue = col.issues[idx] ?? null;
                     break;
                 }
             }
 
-            if (!targetIssue) {
+            if (!sourceCol || !targetIssue) {
                 this.isSubmittingForm = false;
                 return { ok: false };
             }
@@ -509,14 +569,14 @@ export const useKanbanStore = defineStore('kanban', {
             const newAssigneeId = formData.assignee_id ? Number(formData.assignee_id) : null;
             const columnChanged = newColumnId !== Number(targetIssue.column_id);
 
-            const optimisticIssue = {
+            const optimisticIssue: Issue = {
                 ...targetIssue,
                 title: formData.title,
                 description: formData.description || '',
                 type: formData.type,
                 priority: formData.priority,
                 assignee_id: newAssigneeId,
-                assignee: newAssigneeId ? this.memberMap[newAssigneeId] || null : null,
+                assignee: newAssigneeId ? this.memberMap[newAssigneeId] ?? null : null,
                 column_id: newColumnId,
             };
 
@@ -531,7 +591,7 @@ export const useKanbanStore = defineStore('kanban', {
             }
 
             try {
-                const { data } = await axios.patch(`/kanban/issues/${issueId}`, {
+                const { data } = await axios.patch<UpdateIssueResponse>(`/kanban/issues/${issueId}`, {
                     ...formData,
                     simulate_failure: this.simulateFailure,
                 });
@@ -549,7 +609,7 @@ export const useKanbanStore = defineStore('kanban', {
                     badgeKey: 'telemetry.badges.synced',
                     badge: t('telemetry.badges.synced'),
                     text: `PATCH /kanban/issues/${issueId} | 200 OK (${serverMs}ms) | ${optimisticIssue.ticket_code} updated`,
-                    detail: data?.message || t('telemetry.updateFallbackDetail'),
+                    detail: data?.message ?? t('telemetry.updateFallbackDetail'),
                     durationMs: serverMs,
                     statusCode: 200,
                 });
@@ -561,15 +621,15 @@ export const useKanbanStore = defineStore('kanban', {
                 });
 
                 return { ok: true };
-            } catch (error) {
+            } catch (error: unknown) {
                 // Rollback to snapshot
                 this.columns = snapshot;
                 this.triggerRollbackFlash(issueId);
 
-                const statusCode = error?.response?.status || 500;
-                const serverMsg = error?.response?.data?.message || t('toast.updateFallbackError');
-                const validationErrors = error?.response?.data?.errors || {};
-                const serverMs = error?.response?.data?.meta?.duration_ms ?? Math.round(performance.now() - t0);
+                const { statusCode, payload: errorPayload } = extractAxiosError(error);
+                const serverMsg = errorPayload?.message ?? t('toast.updateFallbackError');
+                const validationErrors = errorPayload?.errors ?? {};
+                const serverMs = errorPayload?.meta?.duration_ms ?? Math.round(performance.now() - t0);
 
                 this.pushTelemetry({
                     status: 'ROLLBACK',
@@ -595,14 +655,14 @@ export const useKanbanStore = defineStore('kanban', {
         /**
          * Optimistic delete with automatic snapshot restore if backend fails.
          */
-        async deleteIssue(issueId) {
+        async deleteIssue(issueId: number): Promise<IssueMutationResult> {
             const snapshot = deepClone(this.columns);
             let ticketCode = `#${issueId}`;
 
             for (const col of this.columns) {
                 const idx = col.issues.findIndex((i) => i.id === issueId);
                 if (idx !== -1) {
-                    ticketCode = col.issues[idx].ticket_code;
+                    ticketCode = col.issues[idx]?.ticket_code ?? ticketCode;
                     col.issues.splice(idx, 1);
                     break;
                 }
@@ -612,7 +672,7 @@ export const useKanbanStore = defineStore('kanban', {
             const t0 = performance.now();
 
             try {
-                const { data } = await axios.delete(`/kanban/issues/${issueId}`, {
+                const { data } = await axios.delete<DeleteIssueResponse>(`/kanban/issues/${issueId}`, {
                     data: { simulate_failure: this.simulateFailure },
                 });
 
@@ -622,7 +682,7 @@ export const useKanbanStore = defineStore('kanban', {
                     badgeKey: 'telemetry.badges.deleted',
                     badge: t('telemetry.badges.deleted'),
                     text: `DELETE /kanban/issues/${issueId} | 200 OK (${serverMs}ms) | ${ticketCode} removed`,
-                    detail: data?.message || t('telemetry.deleteFallbackDetail', { code: ticketCode }),
+                    detail: data?.message ?? t('telemetry.deleteFallbackDetail', { code: ticketCode }),
                     durationMs: serverMs,
                     statusCode: 200,
                 });
@@ -634,13 +694,13 @@ export const useKanbanStore = defineStore('kanban', {
                 });
 
                 return { ok: true };
-            } catch (error) {
+            } catch (error: unknown) {
                 this.columns = snapshot;
                 this.triggerRollbackFlash(issueId);
 
-                const statusCode = error?.response?.status || 500;
-                const serverMsg = error?.response?.data?.message || t('toast.deleteFallbackError', { ticket: ticketCode });
-                const serverMs = error?.response?.data?.meta?.duration_ms ?? Math.round(performance.now() - t0);
+                const { statusCode, payload: errorPayload } = extractAxiosError(error);
+                const serverMsg = errorPayload?.message ?? t('toast.deleteFallbackError', { ticket: ticketCode });
+                const serverMs = errorPayload?.meta?.duration_ms ?? Math.round(performance.now() - t0);
 
                 this.pushTelemetry({
                     status: 'ROLLBACK',
@@ -664,13 +724,13 @@ export const useKanbanStore = defineStore('kanban', {
         /**
          * Reset sandbox demo back to pristine initial state.
          */
-        async resetDemo() {
+        async resetDemo(): Promise<void> {
             if (this.isResetting) return;
             this.isResetting = true;
             const t0 = performance.now();
 
             try {
-                const { data } = await axios.post('/kanban/reset');
+                const { data } = await axios.post<ResetDemoResponse>('/kanban/reset');
                 if (data?.columns) {
                     this.columns = deepClone(data.columns);
                 }
@@ -698,10 +758,10 @@ export const useKanbanStore = defineStore('kanban', {
                     title: t('toast.resetSuccessTitle'),
                     message: t('toast.resetSuccessMessage'),
                 });
-            } catch (error) {
-                const statusCode = error?.response?.status || 500;
-                const serverMsg = error?.response?.data?.message || t('toast.resetFallbackError');
-                const serverMs = error?.response?.data?.meta?.duration_ms ?? Math.round(performance.now() - t0);
+            } catch (error: unknown) {
+                const { statusCode, payload: errorPayload } = extractAxiosError(error);
+                const serverMsg = errorPayload?.message ?? t('toast.resetFallbackError');
+                const serverMs = errorPayload?.meta?.duration_ms ?? Math.round(performance.now() - t0);
 
                 this.pushTelemetry({
                     status: 'ROLLBACK',
@@ -724,7 +784,7 @@ export const useKanbanStore = defineStore('kanban', {
             }
         },
 
-        patchIssueInState(serverIssue) {
+        patchIssueInState(serverIssue: Issue): void {
             for (const col of this.columns) {
                 const idx = col.issues.findIndex((i) => i.id === serverIssue.id);
                 if (idx !== -1) {

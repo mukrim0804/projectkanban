@@ -1,0 +1,39 @@
+# Dependencies & build artifacts (built cleanly inside multi-stage Dockerfile)
+vendor/
+node_modules/
+public/build/
+public/hot
+public/storage
+
+# Runtime storage & caches
+storage/logs/*
+!storage/logs/.gitignore
+storage/framework/cache/*
+!storage/framework/cache/.gitignore
+storage/framework/sessions/*
+!storage/framework/sessions/.gitignore
+storage/framework/views/*
+!storage/framework/views/.gitignore
+storage/*.key
+storage/pail/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+!.env.docker.example
+
+# VCS, deployment bundles, tests, and local IDE files
+.git/
+.github/
+.vscode/
+.idea/
+deploy_cpanel/
+tests/
+database/*.sqlite
+.phpunit.result.cache
+.phpunit.cache/
+.npmrc
+AGENTS.md
+CLAUDE.md
+README.md

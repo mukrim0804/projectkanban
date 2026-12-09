@@ -1,4 +1,4 @@
-﻿<script setup>
+﻿<script setup lang="ts">
 import { Filter, Search, X } from 'lucide-vue-next';
 import { useKanbanStore } from '@/stores/useKanbanStore';
 import { useI18n } from '@/i18n';

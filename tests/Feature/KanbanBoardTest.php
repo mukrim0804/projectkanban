@@ -245,4 +245,28 @@ class KanbanBoardTest extends TestCase
         $tiny = $service->calculatePosition(null, '0.0000100000');
         $this->assertTrue($tiny['needs_rebalance']);
     }
+
+    public function test_prune_stale_sandboxes_removes_expired_and_excess_sessions(): void
+    {
+        $this->get('/', ['X-Sandbox-Token' => 'SBX-STALE'])->assertOk();
+        $this->get('/', ['X-Sandbox-Token' => 'SBX-FRESH'])->assertOk();
+
+        // Backdate SBX-STALE beyond 24h TTL
+        Issue::query()
+            ->forSandbox('SBX-STALE')
+            ->update(['updated_at' => now()->subHours(48)->toDateTimeString()]);
+
+        $this->artisan('kanban:prune-sandboxes', ['--hours' => 24])
+            ->assertExitCode(0);
+
+        $this->assertSame(0, Issue::query()->forSandbox('SBX-STALE')->count());
+        $this->assertSame(10, Issue::query()->forSandbox('SBX-FRESH')->count());
+    }
+
+    public function test_explain_board_command_runs_successfully(): void
+    {
+        $this->artisan('kanban:explain-board', ['--sandbox' => 'SBX-EXPLAIN'])
+            ->expectsOutputToContain('=== QUERY PLAN ===')
+            ->assertExitCode(0);
+    }
 }

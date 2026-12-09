@@ -1,12 +1,21 @@
-﻿<script setup>
+﻿<script setup lang="ts">
+import type { Component } from 'vue';
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-vue-next';
 import { useKanbanStore } from '@/stores/useKanbanStore';
 import { useI18n } from '@/i18n';
+import type { ToastType } from '@/types/kanban';
 
 const store = useKanbanStore();
 const { t } = useI18n();
 
-const styleMap = {
+interface ToastStyle {
+    wrap: string;
+    bar: string;
+    icon: Component;
+    iconColor: string;
+}
+
+const styleMap: Record<ToastType, ToastStyle> = {
     success: {
         wrap: 'border-emerald-300 bg-white text-slate-900',
         bar: 'bg-emerald-600',
@@ -33,7 +42,7 @@ const styleMap = {
     },
 };
 
-const getStyle = (type) => styleMap[type] || styleMap.info;
+const getStyle = (type: ToastType): ToastStyle => styleMap[type] ?? styleMap.info;
 </script>
 
 <template>
