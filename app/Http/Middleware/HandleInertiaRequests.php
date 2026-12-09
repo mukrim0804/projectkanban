@@ -21,7 +21,7 @@ class HandleInertiaRequests extends Middleware
     {
         return array_merge(parent::share($request), [
             'appName' => config('app.name', 'Engineering Kanban Workbench'),
-            'portfolioUrl' => env('PORTFOLIO_URL', 'https://mukrim.my.id'),
+            'portfolioUrl' => config('kanban.portfolio_url', 'https://mukrim.my.id'),
             'locale' => app()->getLocale(),
         ]);
     }

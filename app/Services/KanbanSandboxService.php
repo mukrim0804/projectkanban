@@ -175,6 +175,7 @@ class KanbanSandboxService
             ->with(['issues' => function ($query) use ($sandboxToken): void {
                 $query->where('sandbox_token', $sandboxToken)
                     ->with('assignee')
+                    ->reorder()
                     ->orderBy('position')
                     ->orderBy('id');
             }])
@@ -195,7 +196,7 @@ class KanbanSandboxService
     }
 
     /**
-     * Opportunistically remove stale or excess sandbox sessions to keep shared MySQL compact.
+     * Opportunistically remove stale or excess sandbox sessions to keep database storage compact.
      */
     public function pruneStaleSandboxes(bool $force = false, ?int $ttlHours = null): int
     {
@@ -206,7 +207,7 @@ class KanbanSandboxService
         }
 
         $hours = $ttlHours ?? max(1, (int) config('kanban.sandbox_ttl_hours', 24));
-        $cutoff = now()->subHours($hours);
+        $cutoff = now()->subHours($hours)->toDateTimeString();
         $deletedSandboxes = 0;
 
         $expiredTokens = Issue::query()
@@ -225,7 +226,7 @@ class KanbanSandboxService
         $activeTokens = Issue::query()
             ->select('sandbox_token', DB::raw('MAX(updated_at) as last_activity'))
             ->groupBy('sandbox_token')
-            ->orderByDesc('last_activity')
+            ->orderByRaw('MAX(updated_at) DESC')
             ->pluck('sandbox_token')
             ->all();
 

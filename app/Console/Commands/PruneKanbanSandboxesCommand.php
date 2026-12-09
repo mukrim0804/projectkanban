@@ -9,7 +9,7 @@ class PruneKanbanSandboxesCommand extends Command
 {
     protected $signature = 'kanban:prune-sandboxes {--hours= : Override TTL hours before sandboxes are deleted}';
 
-    protected $description = 'Prune expired or excess Zero-Auth Kanban sandbox rows to keep MySQL compact';
+    protected $description = 'Prune expired or excess Zero-Auth Kanban sandbox rows to keep database storage compact';
 
     public function handle(KanbanSandboxService $sandboxService): int
     {

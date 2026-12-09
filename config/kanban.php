@@ -28,4 +28,5 @@ return [
     'sandbox_ttl_hours' => (int) env('KANBAN_SANDBOX_TTL_HOURS', 24),
     'max_active_sandboxes' => (int) env('KANBAN_MAX_ACTIVE_SANDBOXES', 60),
     'allow_header_token' => (bool) env('KANBAN_ALLOW_HEADER_TOKEN', false),
+    'portfolio_url' => env('PORTFOLIO_URL', 'https://mukrim.my.id'),
 ];
