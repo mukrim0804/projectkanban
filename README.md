@@ -23,6 +23,47 @@ flowchart LR
 
 ---
 
+## Architecture & Trade-offs
+
+**Inertia Hydration vs. Decoupled SPA:** Delivering initial columns, members, and sprint issues via server-rendered Inertia props eliminates the client-side boot waterfall and loading spinner while keeping routing, session sandboxes, and validation in one Laravel codebase. The trade-off is tighter coupling between controller payloads and Vue page contracts than an independent REST or GraphQL API.
+
+**Fractional Indexing (`DECIMAL(20,10)`) vs. Integer Re-indexing:** Computing midpoints with `Brick\Math\BigDecimal` turns normal card drops into O(1) single-row `UPDATE` queries instead of rewriting every sibling row. The trade-off is gradual precision exhaustion after repeated bisections in the same gap; when spacing narrows below `0.00001`, `IssuePositionService` runs a transactional rebalance (`1000, 2000, 3000, ...`) guarded by `lockForUpdate()`, exchanging brief column-scoped lock contention for unbounded reordering.
+
+**Optimistic Pinia State vs. Pessimistic Persistence:** Capturing a deep pre-drag snapshot before `vuedraggable` mutates arrays provides 0ms drag feedback and deterministic rollback when Laravel returns HTTP `500` (verifiable via the fault-injection toggle). The trade-off is eventual consistency across tabs—server responses reconcile authoritative positions rather than streaming real-time CRDT merges over WebSockets.
+
+**Stateless Readiness Probe (`/api/health`):** Separate from session-backed Inertia routes, `GET /api/health` runs on the stateless API middleware stack, executes a live `SELECT 1` database latency check, and returns JSON (`200` `ok` or `503` `degraded`) for container orchestrators and uptime monitors.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant Pinia as Pinia Store (useKanbanStore)
+    participant API as Laravel (MoveIssueController)
+    participant DB as IssuePositionService & DB
+
+    User->>Pinia: Drag & drop card to target slot
+    Pinia->>Pinia: capturePreDragSnapshot() + 0ms optimistic DOM update
+    Pinia->>API: PATCH /kanban/issues/{id}/move (prev/next pos, simulate_failure)
+
+    alt Fault Injection Active (simulate_failure = true)
+        API-->>Pinia: HTTP 500 ROLLBACK_TRIGGERED
+        Pinia->>Pinia: Restore preDragSnapshot + rollback flash & toast
+    else Normal Persistence (Fractional Indexing DECIMAL(20,10))
+        API->>DB: calculatePosition() via BigDecimal(scale=10)
+        alt Gap >= 0.00001 (Common Path)
+            DB->>DB: Single-row O(1) UPDATE (column_id, position)
+            DB-->>API: Updated issue (queries_executed = 1)
+        else Gap < 0.00001 (Precision Exhausted)
+            DB->>DB: DB::transaction() + lockForUpdate() rebalance (1000, 2000, ...)
+            DB-->>API: Rebalanced positions map
+        end
+        API-->>Pinia: HTTP 200 OK (authoritative position + telemetry)
+        Pinia->>Pinia: Commit server position + synced flash
+    end
+```
+
+---
+
 ## Technical Highlights
 
 - **Zero-Spinner Initial Hydration (Inertia.js):** Initial columns, team members, and seeded sprint issues (`DEV-101`–`DEV-110`) are delivered directly in the initial HTML Inertia payload without a secondary client-side boot fetch.
@@ -44,7 +85,7 @@ Run the full stack (PHP 8.3-FPM + Nginx + PostgreSQL 16) with a single command:
 cp .env.docker.example .env && docker compose up --build
 ```
 
-The app will be available at **http://localhost:8080** (migrations and metadata seeding run automatically on startup).
+The app will be available at **http://localhost:8080** (migrations and metadata seeding run automatically on startup). Verify database readiness at any time via `GET /api/health` (`200` when healthy, `503` when degraded).
 
 To run with the optional **MySQL 8.4** service profile instead, update `DB_CONNECTION=mysql`, `DB_HOST=mysql`, and `DB_PORT=3306` in `.env`, then run:
 
